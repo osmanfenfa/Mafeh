@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/">
+      <span class="brand-text">
+        <span class="brand-title">Mafe</span>
+        <span class="brand-subtitle">Fairly Detecting Fraud in Mobile Money Transaction</span>
+      </span>
+    </a>
+    {% if user %}
+    <nav class="site-nav">
+      <a href="/">Home</a>
+      <a href="/predict">Predict</a>
+      <a href="/results">Results</a>
+      <a href="/dashboard">Dashboard</a>
+    </nav>
+    <div class="site-user">
+      <span class="site-user-name">{{ user.username }} <span class="version-tag">{{ user.role }}</span></span>
+      <form action="/logout" method="post" class="logout-form">
+        <button type="submit" class="btn btn-secondary btn-small">Log Out</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</header>
+
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p class="footer-note">Detects fraud &middot; Evaluates fairness &middot; Explains decisions</p>
+  </div>
+</footer>
+
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

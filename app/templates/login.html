@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Log In &mdash; {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="card login-card">
+  <h1>Log In</h1>
+  <p class="form-hint">{{ app_name }}</p>
+
+  {% if error %}
+  <p class="notice notice-error">{{ error }}</p>
+  {% endif %}
+
+  <form action="/login{% if request.query_params.get('next') %}?next={{ request.query_params.get('next') }}{% endif %}" method="post" class="form">
+    <div>
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" required autofocus>
+    </div>
+    <div>
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required>
+    </div>
+    <button type="submit" class="btn btn-primary btn-large">Log In</button>
+  </form>
+</section>
+{% endblock %}

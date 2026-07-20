@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Predict Fraud &mdash; {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1>Predict Transaction Fraud Risk</h1>
+
+  {% if error %}
+  <p class="notice notice-error">{{ error }}</p>
+  {% endif %}
+
+  {% if not schema %}
+  <p class="notice notice-warning">
+    No trained model found yet. From the project root, run <code>python train.py</code> to train one
+    from the CSV dataset(s) in <code>data/</code> before predicting.
+  </p>
+  {% else %}
+  <p class="form-hint">Form fields below match the <strong>{{ schema.display_name }}</strong> schema the current model was trained on.</p>
+
+  {% if not can_predict %}
+  <p class="notice notice-warning">
+    Your account is read-only (viewer role) and cannot submit predictions. Ask an admin for the
+    "admin" role if you need to.
+  </p>
+  {% endif %}
+
+  <form action="/predict" method="post" class="form form-grid">
+    {% for field in schema.input_fields %}
+    <div class="form-field">
+      <label for="{{ field.name }}">{{ field.label }}</label>
+      {% if field.type == "select" %}
+      <select id="{{ field.name }}" name="{{ field.name }}" {{ "required" if field.required }}>
+        {% for option in field.options %}
+        <option value="{{ option }}">{{ option }}</option>
+        {% endfor %}
+      </select>
+      {% elif field.type == "text" and field.options %}
+      <input type="text" id="{{ field.name }}" name="{{ field.name }}" list="{{ field.name }}-options" {{ "required" if field.required }}>
+      <datalist id="{{ field.name }}-options">
+        {% for option in field.options %}
+        <option value="{{ option }}">
+        {% endfor %}
+      </datalist>
+      {% elif field.type == "number" %}
+      <input type="number" id="{{ field.name }}" name="{{ field.name }}" step="{{ field.step or '1' }}" value="{{ field.default or '' }}" {{ "required" if field.required }}>
+      {% elif field.type == "datetime-local" %}
+      <input type="datetime-local" id="{{ field.name }}" name="{{ field.name }}">
+      {% else %}
+      <input type="text" id="{{ field.name }}" name="{{ field.name }}" {{ "required" if field.required }}>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary btn-large" {{ "disabled" if not can_predict }}>Predict Fraud Risk</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
