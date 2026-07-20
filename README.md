@@ -1,6 +1,6 @@
 # Fairness-Aware Machine Learning Platform for Mobile Money Fraud Detection
 
-A research MVP demonstrating a fraud detection pipeline for mobile money transactions that is
+A fraud detection pipeline for mobile money transactions that is
 simultaneously **accurate**, **fairness-aware**, and **explainable**:
 
 - **Fraud detection** — a Random Forest classifier (scikit-learn) trained on the CSV dataset(s) in `data/`.
@@ -42,43 +42,6 @@ the last one (`app/models/<schema_name>/versions/<n>/`), and only switches the w
 once every artifact has been written successfully. Past versions stay on disk so you can compare
 accuracy/fairness across retrains or undo a bad one:
 
-```powershell
-python train.py --history               # every trained version, all schemas
-python train.py --history paysim        # ...just one schema
-python train.py --rollback paysim 2     # make version 2 current again
-```
-
-`/results` shows a "Model History" table under any schema with more than one trained version.
-
-## Project Structure
-
-```
-namso/
-├── app/
-│   ├── main.py            # FastAPI app: routes for predict/results/dashboard/login + JSON API
-│   ├── config.py          # Settings loaded from .env; per-schema model paths; auth settings
-│   ├── auth.py             # Password hashing, session helpers, API key check (two roles: admin, viewer)
-│   ├── database.py        # PostgreSQL (Supabase): prediction history + users table
-│   ├── fairness.py        # Fairlearn-based bias evaluation
-│   ├── explain.py         # SHAP-based explainability (global + per-prediction)
-│   ├── schemas.py         # Pydantic response models
-│   ├── utils.py           # Dataset schema registry + preprocessing/pipeline + schema grouping
-│   ├── models/
-│   │   ├── train.py       # Training pipeline for one schema (sampling), persists a new version per run
-│   │   ├── predict.py     # Loads the active schema's current version, scores a transaction (auto-refreshes if retrained)
-│   │   ├── active_schema.json          # Which schema the web app currently serves (generated)
-│   │   └── <schema_name>/current_version.json, versions/<n>/saved_model.pkl+metrics.json+fairness_report.json+shap_report.json+training_summary.json  (generated)
-│   ├── templates/         # Jinja2 HTML templates (incl. login.html)
-│   └── static/            # CSS + JS (Chart.js dashboard)
-├── data/
-│   └── *.csv               # Every CSV placed here is used to train a model (see above)
-├── train.py                 # CLI: python train.py -- groups data/*.csv by schema and trains each
-├── manage_users.py          # CLI: create/list/delete login accounts (no web UI, on purpose)
-├── run.py                   # Starts the web app
-├── requirements.txt
-├── .env / .env.example
-└── README.md
-```
 
 ## Setup
 
@@ -89,14 +52,9 @@ pip install -r requirements.txt
 copy .env.example .env    # then fill in DATABASE_URL (see below)
 ```
 
-## Database (Supabase / PostgreSQL)
+## Database
 
-Prediction history is stored in PostgreSQL. To use Supabase:
-
-1. Create a project at [supabase.com](https://supabase.com) (or use an existing one).
-2. Copy its connection string (Project Settings → Database → Connection string → URI), e.g.
-   `postgresql://postgres:[YOUR-PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres`.
-3. Paste it into `.env` as `DATABASE_URL`.
+Prediction history is stored in PostgreSQL
 
 The `predictions` table is created automatically on first startup if it doesn't exist. If
 `DATABASE_URL` is left blank, the app still runs — training and prediction work normally, only
@@ -113,23 +71,13 @@ python train.py
 
 For each detected schema, this trains a Random Forest classifier (concatenating every CSV of that
 schema into one training run), evaluates accuracy/precision/recall/F1, runs the Fairlearn fairness
-audit, computes global SHAP feature importance, and saves everything under
-`app/models/<schema_name>/`. Very large CSVs (millions of rows, e.g. the PaySim dataset) are
-stratified-sampled down to `MAX_TRAINING_ROWS` first — every fraud row is kept, legitimate rows are
-randomly sampled to fill the remaining quota. Files that match no supported schema are printed and
-skipped, not treated as an error.
-
-The schema with the most training rows is set as "active" for the web app. Re-run `python train.py`
-any time you add/replace a dataset in `data/`; if the web app is already running, it picks up the
-newly trained model automatically on the next prediction (no restart needed).
+audit, computes global SHAP feature importance.
 
 ## Run the web app
 
 ```powershell
 python run.py
 ```
-
-Then open http://127.0.0.1:8000
 
 ## Usage flow
 
@@ -176,29 +124,8 @@ There is deliberately no web UI for creating accounts — that's its own attack 
 privilege-bearing action. Manage accounts with the CLI instead:
 
 ```powershell
-python manage_users.py create alice admin        # prompts for a password (hidden input)
+python manage_users.py create alice admin   
 python manage_users.py create bob viewer
 python manage_users.py list
 python manage_users.py delete bob
 ```
-
-Or set `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `.env` to bootstrap the very first admin account
-automatically on startup (only when no users exist yet — safe to leave those variables in `.env`
-afterward, they're ignored once any account exists).
-
-Also set `SECRET_KEY` in `.env` (a long random value) so login sessions survive a server restart —
-left blank, a random key is generated each startup and everyone is logged out when the server
-restarts.
-
-## Research alignment
-
-This implementation demonstrates the research contribution: *"A fairness-aware machine learning
-platform that detects mobile money fraud while reducing algorithmic bias and improving
-transparency through explainable AI."* Concretely:
-
-1. **Fraud detection capability** — Random Forest classifier with accuracy/precision/recall/F1.
-2. **Fairness evaluation** — Fairlearn demographic parity, equal opportunity, equalized odds.
-3. **Bias awareness** — automatic bias flag against a configurable threshold (`FAIRNESS_THRESHOLD`).
-4. **Explainable predictions** — SHAP feature attribution, both global and per-transaction.
-5. **Web-based deployment** — FastAPI + Jinja2 for prediction/results/dashboard, runnable locally
-   with `python run.py`.
