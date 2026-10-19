@@ -1,0 +1,34 @@
+{
+  "status": "computed",
+  "sample": "500 test rows, stratified 50% fraud / 50% legitimate",
+  "methods": {
+    "model": "path-dependent TreeSHAP (random forest output is a probability)"
+  },
+  "background_rows": 100,
+  "additivity": {
+    "max_abs_error": 0.0,
+    "mean_abs_error": 0.0,
+    "check": "expected value + sum(SHAP) vs uncalibrated model score"
+  },
+  "stability": {
+    "rows": 100,
+    "perturbations_per_row": 5,
+    "perturbation": "numeric inputs multiplied by (1 + N(0, 0.01))",
+    "mean_spearman_rank_correlation": 0.963288,
+    "mean_top3_jaccard": 0.8914
+  },
+  "deletion": {
+    "rows": 200,
+    "replacement": "train-sample median (numeric) / mode (categorical)",
+    "top_1": {
+      "mean_score_drop_shap_ranked": 0.057523,
+      "mean_score_drop_random": 0.137811
+    },
+    "top_3": {
+      "mean_score_drop_shap_ranked": 0.835279,
+      "mean_score_drop_random": 0.332624
+    },
+    "reading": "A larger drop for SHAP-ranked than random features indicates the attributions identify features the model actually relies on (faithfulness)."
+  },
+  "human_evaluation": "Not conducted. No participant data exist; usefulness and clarity for staff are untested."
+}

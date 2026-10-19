@@ -1,27 +1,27 @@
-"""Pydantic response models used for typing and API documentation.
-
-Note: /predict accepts raw form data (its fields vary by dataset schema --
-see app/utils.py's DATASET_SCHEMAS) rather than a fixed request model, since
-the same endpoint must support multiple transaction shapes (mobile_money,
-paysim, ...).
-"""
-from typing import Optional
-
-from pydantic import BaseModel
+"""Compact response and report models for the research prototype."""
+from pydantic import BaseModel, Field
 
 
 class TopFeature(BaseModel):
     feature: str
-    importance: float
-    impact: str
+    value: str | None = None
+    shap_value: float | None = None
+    direction: str | None = None
+    importance: float | None = None
+    impact: str | None = None
 
 
 class PredictionResponse(BaseModel):
     prediction: str
     prediction_class: int
-    confidence: float
-    fraud_probability: float
+    confidence: float = Field(description="Complement of the fraud score for the predicted class; not validated confidence in label truth.")
+    fraud_probability: float = Field(description="Model output for the fraud class; not Platt- or isotonic-calibrated.")
+    decision_threshold: float
+    model_version: int
+    model_name: str
     top_features: list[TopFeature]
+    explanation: str
+    explanation_output_space: str
 
 
 class ConfusionMatrix(BaseModel):
@@ -32,6 +32,10 @@ class ConfusionMatrix(BaseModel):
 
 
 class ModelMetrics(BaseModel):
+    threshold: float
+    average_precision: float
+    roc_auc: float | None
+    brier_score: float
     accuracy: float
     precision: float
     recall: float
@@ -39,19 +43,29 @@ class ModelMetrics(BaseModel):
     confusion_matrix: ConfusionMatrix
 
 
+class GroupMetrics(BaseModel):
+    count: int
+    positive_count: int
+    selection_rate: float | None
+    true_positive_rate: float | None
+    false_positive_rate: float | None
+    precision: float | None
+
+
 class FairnessAttributeReport(BaseModel):
-    demographic_parity_difference: Optional[float]
-    equal_opportunity_difference: Optional[float]
-    equalized_odds_difference: Optional[float]
-    group_selection_rates: dict
-    group_tpr: dict
-    bias_detected: bool
+    selection_rate_difference: float | None
+    true_positive_rate_difference: float | None
+    equalized_odds_difference: float | None
+    false_positive_rate_difference: float | None
+    groups: dict[str, GroupMetrics]
+    gap_exceeds_descriptive_threshold: bool
 
 
 class FairnessReport(BaseModel):
-    threshold: float
+    descriptive_review_cutoff: float
     by_attribute: dict[str, FairnessAttributeReport]
-    overall_bias_detected: bool
+    overall_gap_exceeds_descriptive_threshold: bool
+    demographic_attributes_observed: list[str]
 
 
 class DatasetStats(BaseModel):
@@ -61,8 +75,13 @@ class DatasetStats(BaseModel):
 
 
 class TrainingSummary(BaseModel):
+    schema_name: str
+    version: int
+    selected_model: str
     metrics: ModelMetrics
     fairness_report: FairnessReport
+    model_comparison: dict
+    feature_ablation: dict
     shap_report: list[TopFeature]
     dataset_stats: DatasetStats
     trained_at: str

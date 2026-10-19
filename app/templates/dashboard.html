@@ -1,85 +1,58 @@
 {% extends "base.html" %}
 {% block title %}Dashboard &mdash; {{ app_name }}{% endblock %}
+{% block page_heading %}Overview{% endblock %}
 
 {% block content %}
+{% set format_names = {"paysim": "PaySim", "momtsim": "MoMTSim", "harmonised": "Harmonised"} %}
 <section class="card">
   <h1>Dashboard</h1>
 
   {% if not db_configured %}
-  <p class="notice notice-warning">
-    No <code>DATABASE_URL</code> configured &mdash; prediction history is disabled until a Supabase
-    (PostgreSQL) connection string is added to <code>.env</code>.
-  </p>
+  <p class="notice notice-warning">Prediction history is off because no database is connected. Predictions still work, but they are not listed here.</p>
   {% endif %}
 
-  {% if not all_training %}
-  <p class="notice notice-warning">
-    No trained model yet. Run <code>python train.py</code> from the project root to populate the dashboard.
-  </p>
-  {% else %}
+  {% set total = pred_stats.total_predictions %}
   <div class="metric-grid dashboard-grid">
-    <div class="metric-tile"><span class="metric-value">{{ all_training|length }}</span><span class="metric-label">Trained Models</span></div>
-    <div class="metric-tile"><span class="metric-value">{{ pred_stats.total_predictions }}</span><span class="metric-label">Live Predictions Made</span></div>
-    <div class="metric-tile metric-danger"><span class="metric-value">{{ pred_stats.fraud_predictions }}</span><span class="metric-label">Live Fraud Flags</span></div>
-    <div class="metric-tile metric-success"><span class="metric-value">{{ pred_stats.legitimate_predictions }}</span><span class="metric-label">Live Legitimate Flags</span></div>
+    <div class="metric-tile"><span class="metric-value">{{ total }}</span><span class="metric-label">Transactions checked</span></div>
+    <div class="metric-tile metric-danger"><span class="metric-value">{{ pred_stats.fraud_predictions }}</span><span class="metric-label">FRAUD</span></div>
+    <div class="metric-tile metric-success"><span class="metric-value">{{ pred_stats.legitimate_predictions }}</span><span class="metric-label">LEGITIMATE</span></div>
+    <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(100 * pred_stats.fraud_predictions / total) if total else "0.0" }}%</span><span class="metric-label">Share predicted FRAUD</span></div>
   </div>
 
-  {% for schema_name, training in all_training.items() %}
-  <div class="result-block">
-    <h2>
-      {{ training.schema_display_name }}
-      {% if schema_name == active_schema_name %}<span class="badge badge-success">Active model</span>{% endif %}
-    </h2>
-    <div class="metric-grid dashboard-grid">
-      <div class="metric-tile"><span class="metric-value">{{ training.dataset_stats.total_transactions }}</span><span class="metric-label">Transactions Analysed</span></div>
-      <div class="metric-tile metric-danger"><span class="metric-value">{{ training.dataset_stats.fraud_count }}</span><span class="metric-label">Fraud Detected (Training Set)</span></div>
-      <div class="metric-tile metric-success"><span class="metric-value">{{ training.dataset_stats.legitimate_count }}</span><span class="metric-label">Legitimate Transactions</span></div>
-      <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(training.metrics.accuracy * 100) }}%</span><span class="metric-label">Model Accuracy</span></div>
-      <div class="metric-tile {{ 'metric-danger' if training.fairness_report.overall_bias_detected else 'metric-success' }}">
-        <span class="metric-value">{{ 'Bias Flagged' if training.fairness_report.overall_bias_detected else 'Fair' }}</span>
-        <span class="metric-label">Fairness Status</span>
-      </div>
-    </div>
-
-    <div class="chart-grid">
-      <div class="chart-card">
-        <h3>Fraud vs Legitimate (Training Set)</h3>
-        <canvas id="fraudChart-{{ schema_name }}"></canvas>
-      </div>
-      <div class="chart-card">
-        <h3>Top Fraud Indicators (SHAP Importance)</h3>
-        <canvas id="shapChart-{{ schema_name }}"></canvas>
-      </div>
+  {% if total %}
+  <div class="chart-grid">
+    <div class="chart-card">
+      <h3>FRAUD vs LEGITIMATE</h3>
+      <canvas id="predictionChart"></canvas>
     </div>
   </div>
-  {% endfor %}
   {% endif %}
 
-  <h2>Recent Predictions</h2>
+  <h2>Recent predictions</h2>
   {% if history %}
   <div class="table-scroll">
     <table class="detail-table history-table">
       <thead>
-        <tr>
-          <th>Time</th><th>Reference</th><th>Schema</th><th>Amount</th><th>Prediction</th><th>Confidence</th>
-        </tr>
+        <tr><th>Time</th><th>Reference</th><th>Format</th><th>Amount</th><th>Result</th><th>Fraud risk</th></tr>
       </thead>
       <tbody>
         {% for row in history %}
+        {% set is_fraud = row.prediction in ['FRAUD', 'Fraud', 'Flag for review'] %}
+        {% set fmt = row.input_data.input_format if row.input_data and row.input_data.input_format else '' %}
         <tr>
           <td>{{ row.created_at }}</td>
           <td>{{ row.reference_id or '-' }}</td>
-          <td>{{ row.schema_name|pretty }}</td>
-          <td>{{ row.amount }}</td>
-          <td><span class="badge {{ 'badge-danger' if row.prediction == 'Fraud' else 'badge-success' }}">{{ row.prediction }}</span></td>
-          <td>{{ "%.1f"|format(row.confidence * 100) }}%</td>
+          <td>{{ format_names.get(fmt, '-') }}</td>
+          <td>{{ "{:,.2f}".format(row.amount) if row.amount is not none else '-' }}</td>
+          <td><span class="badge {{ 'badge-danger' if is_fraud else 'badge-success' }}">{{ 'FRAUD' if is_fraud else 'LEGITIMATE' }}</span></td>
+          <td>{{ "%.1f"|format(row.fraud_probability * 100) }}%</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p class="notice">No predictions made yet. <a href="/predict">Try predicting a transaction.</a></p>
+  <p class="notice">No predictions yet. Open "Predict a transaction" from the sidebar to check the first one.</p>
   {% endif %}
 </section>
 {% endblock %}
@@ -87,17 +60,10 @@
 {% block extra_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script>
-  window.dashboardModels = [
-    {% for schema_name, training in all_training.items() %}
-    {
-      fraudChartId: {{ ("fraudChart-" ~ schema_name)|tojson }},
-      shapChartId: {{ ("shapChart-" ~ schema_name)|tojson }},
-      fraudCount: {{ training.dataset_stats.fraud_count }},
-      legitimateCount: {{ training.dataset_stats.legitimate_count }},
-      shapFeatures: {{ training.shap_report|tojson }}
-    },
-    {% endfor %}
-  ];
+  window.dashboardPredictions = {
+    fraud: {{ pred_stats.fraud_predictions }},
+    legitimate: {{ pred_stats.legitimate_predictions }}
+  };
 </script>
 <script src="{{ url_for('static', path='js/dashboard.js') }}"></script>
 {% endblock %}

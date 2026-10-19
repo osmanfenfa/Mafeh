@@ -1,1 +1,8 @@
 data/*.csv
+data/processed/
+.env
+__pycache__/
+*.py[cod]
+data/pooled/*.csv.gz
+data/*.log
+app/models/**/saved_model.pkl

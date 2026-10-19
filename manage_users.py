@@ -9,8 +9,9 @@ There is deliberately no web UI for this -- creating a privilege-bearing
 account over HTTP is its own attack surface, so account management stays a
 server-side/CLI-only action.
 
-    python manage_users.py create <username> [password] <role>
-        (omit password to be prompted for it with hidden input)
+    python manage_users.py create <username> <role>
+        (a password is requested with hidden input)
+    python manage_users.py create <username> <role> --password <password>
     python manage_users.py list
     python manage_users.py delete <username>
 """
@@ -44,7 +45,7 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"Could not reach the database: {exc}")
         return 1
     if not users:
-        print("No users yet. Create one with: python manage_users.py create <username> [password] <role>")
+        print("No users yet. Create one with: python manage_users.py create <username> <role>")
         return 0
     for user in users:
         print(f"  {user['username']} ({user['role']}) -- created {user['created_at']}")
@@ -70,8 +71,8 @@ def main() -> int:
 
     p_create = subparsers.add_parser("create", help="Create a user, or reset an existing one's password/role")
     p_create.add_argument("username")
-    p_create.add_argument("password", nargs="?", default=None, help="Omit to be prompted (hidden input)")
     p_create.add_argument("role", choices=auth.ROLES)
+    p_create.add_argument("--password", default=None, help="Avoid interactive prompt (not recommended)")
     p_create.set_defaults(func=cmd_create)
 
     p_list = subparsers.add_parser("list", help="List all users")

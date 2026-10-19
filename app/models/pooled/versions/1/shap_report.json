@@ -1,0 +1,108 @@
+{
+  "post_transaction": [
+    {
+      "feature": "Transaction type",
+      "feature_key": "txn_type",
+      "importance": 0.143947,
+      "impact": "High"
+    },
+    {
+      "feature": "Simulator source",
+      "feature_key": "source",
+      "importance": 0.113914,
+      "impact": "High"
+    },
+    {
+      "feature": "Sender balance discrepancy",
+      "feature_key": "sender_balance_error",
+      "importance": 0.065002,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Sender balance change",
+      "feature_key": "sender_balance_change",
+      "importance": 0.058142,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Counterparty type",
+      "feature_key": "counterparty_type",
+      "importance": 0.037413,
+      "impact": "Low"
+    },
+    {
+      "feature": "Recipient balance change",
+      "feature_key": "recipient_balance_change",
+      "importance": 0.036313,
+      "impact": "Low"
+    },
+    {
+      "feature": "Sender balance after",
+      "feature_key": "sender_balance_after",
+      "importance": 0.024778,
+      "impact": "Low"
+    },
+    {
+      "feature": "Amount relative to sender balance",
+      "feature_key": "amount_to_sender_balance",
+      "importance": 0.021131,
+      "impact": "Low"
+    },
+    {
+      "feature": "Transaction amount",
+      "feature_key": "amount",
+      "importance": 0.020549,
+      "impact": "Low"
+    },
+    {
+      "feature": "Recipient balance after",
+      "feature_key": "recipient_balance_after",
+      "importance": 0.011099,
+      "impact": "Low"
+    }
+  ],
+  "pre_authorisation": [
+    {
+      "feature": "Sender balance before",
+      "feature_key": "sender_balance_before",
+      "importance": 0.416709,
+      "impact": "High"
+    },
+    {
+      "feature": "Transaction type",
+      "feature_key": "txn_type",
+      "importance": 0.3383,
+      "impact": "High"
+    },
+    {
+      "feature": "Amount relative to sender balance",
+      "feature_key": "amount_to_sender_balance",
+      "importance": 0.260701,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Simulator source",
+      "feature_key": "source",
+      "importance": 0.137613,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Hour of day",
+      "feature_key": "hour_of_day",
+      "importance": 0.108931,
+      "impact": "Low"
+    },
+    {
+      "feature": "Transaction amount",
+      "feature_key": "amount",
+      "importance": 0.079006,
+      "impact": "Low"
+    },
+    {
+      "feature": "Counterparty type",
+      "feature_key": "counterparty_type",
+      "importance": 0.057126,
+      "impact": "Low"
+    }
+  ]
+}

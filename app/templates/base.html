@@ -8,41 +8,68 @@
 {% block extra_head %}{% endblock %}
 </head>
 <body>
-<header class="site-header">
-  <div class="container header-inner">
-    <a class="brand" href="/">
+{% if user %}
+<div class="app-layout">
+  <aside class="app-sidebar" id="app-sidebar" aria-label="Main navigation">
+    <a class="brand sidebar-brand" href="/">
       <span class="brand-text">
         <span class="brand-title">Mafe</span>
-        <span class="brand-subtitle">Fairly Detecting Fraud in Mobile Money Transaction</span>
+        <span class="brand-subtitle">Mobile Money Fraud Insights</span>
       </span>
     </a>
-    {% if user %}
-    <nav class="site-nav">
-      <a href="/">Home</a>
-      <a href="/predict">Predict</a>
-      <a href="/results">Results</a>
-      <a href="/dashboard">Dashboard</a>
+    <div class="sidebar-section-label">Workspace</div>
+    <nav class="sidebar-nav">
+      <a href="/" class="{{ 'is-active' if request.url.path == '/' else '' }}"><span class="nav-mark">⌂</span>Home</a>
+      <a href="/dashboard" class="{{ 'is-active' if request.url.path == '/dashboard' else '' }}"><span class="nav-mark">◫</span>Overview</a>
+      <a href="/predict" class="{{ 'is-active' if request.url.path == '/predict' else '' }}"><span class="nav-mark">＋</span>Predict a transaction</a>
+      <a href="/results" class="{{ 'is-active' if request.url.path == '/results' else '' }}"><span class="nav-mark">▤</span>Model results</a>
     </nav>
-    <div class="site-user">
-      <span class="site-user-name">{{ user.username }} <span class="version-tag">{{ user.role }}</span></span>
+    {% if nav_models %}
+    <div class="sidebar-section-label model-nav-label">Dataset reports</div>
+    <nav class="sidebar-nav model-nav">
+      {% for model in nav_models %}
+      <a href="/results/{{ model.name }}" class="{{ 'is-active' if request.url.path == ('/results/' ~ model.name) else '' }}" title="{{ model.display_name }}">
+        <span class="nav-dot"></span><span class="nav-model-name">{{ model.display_name }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <div class="sidebar-bottom">
+      <div class="sidebar-user">
+        <span class="user-avatar">{{ user.username[:1]|upper }}</span>
+        <span class="sidebar-user-copy"><strong>{{ user.username }}</strong><small>{{ user.role|title }} account</small></span>
+      </div>
       <form action="/logout" method="post" class="logout-form">
-        <button type="submit" class="btn btn-secondary btn-small">Log Out</button>
+        <button type="submit" class="sidebar-logout">Log out</button>
       </form>
     </div>
-    {% endif %}
+  </aside>
+  <div class="app-workspace">
+    <header class="app-topbar">
+      <button class="sidebar-toggle" type="button" aria-label="Hide navigation" aria-expanded="true" aria-controls="app-sidebar"><span aria-hidden="true">‹</span></button>
+      <div class="topbar-title"><span class="topbar-kicker">Fairness-aware fraud detection</span><strong>{% block page_heading %}Mobile money insights{% endblock %}</strong></div>
+      <span class="topbar-model">{% if active_schema_name %}Active model: {{ active_schema_name|pretty }}{% else %}No active model{% endif %}</span>
+    </header>
+    <main class="app-content">
+{% else %}
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="brand"><span class="brand-text"><span class="brand-title">Mafe</span><span class="brand-subtitle">Fairly Detecting Fraud in Mobile Money Transaction</span></span></div>
   </div>
 </header>
-
 <main class="container">
-  {% block content %}{% endblock %}
-</main>
-
-<footer class="site-footer">
-  <div class="container">
-    <p class="footer-note">Detects fraud &middot; Evaluates fairness &middot; Explains decisions</p>
+{% endif %}
+{% block content %}{% endblock %}
+{% if user %}
+    </main>
+    <footer class="workspace-footer">Detects fraud &middot; Evaluates fairness &middot; Explains decisions</footer>
   </div>
-</footer>
-
+</div>
+{% else %}
+</main>
+<footer class="site-footer"><div class="container"><p class="footer-note">Detects fraud &middot; Evaluates fairness &middot; Explains decisions</p></div></footer>
+{% endif %}
+{% if user %}<script src="{{ url_for('static', path='js/sidebar.js') }}"></script>{% endif %}
 {% block extra_scripts %}{% endblock %}
 </body>
 </html>

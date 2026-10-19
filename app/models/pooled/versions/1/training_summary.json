@@ -1,0 +1,4084 @@
+{
+  "validation_protocol": "pooled-chronological-4way-v1",
+  "schema_name": "pooled",
+  "schema_display_name": "Pooled PaySim + MoMTSim (harmonised)",
+  "version": 1,
+  "trained_at": "2026-10-19T13:32:05.768520+00:00",
+  "training_seconds": 1690.9,
+  "dataset_sources": [
+    "paysim dataset.csv",
+    "synthetic_mobile_money_transaction_dataset.csv"
+  ],
+  "dataset_source_hash": {
+    "paysim": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b",
+    "momtsim": "da951eb95735da96271740a3e66b676b342d3831ce3111cd19dbfa020d3bd0a7"
+  },
+  "dataset_rows_total": 8082801,
+  "dataset_rows_valid": 8082801,
+  "dataset_rows_used": 2097762,
+  "sampled": true,
+  "prepared_data_quality": {
+    "invalid_time_rows": 0,
+    "invalid_label_rows": 0,
+    "exact_duplicate_rows_retained": 0
+  },
+  "split": {
+    "policy": "Chronological within source: train / validation / threshold / test; test untouched until final evaluation.",
+    "partitions": {
+      "train": {
+        "available_rows": 4856419,
+        "sampled_rows": 497260,
+        "fraud_rows": 97494,
+        "legitimate_rows": 399766,
+        "time_min": 0,
+        "time_max": 281,
+        "by_source": {
+          "paysim": {
+            "rows": 323998,
+            "fraud": 3193
+          },
+          "momtsim": {
+            "rows": 173262,
+            "fraud": 94301
+          }
+        },
+        "sampling": "all fraud rows + uniform legitimate sample"
+      },
+      "validation": {
+        "available_rows": 1223412,
+        "sampled_rows": 399681,
+        "fraud_rows": 11976,
+        "legitimate_rows": 387705,
+        "time_min": 77,
+        "time_max": 335,
+        "by_source": {
+          "paysim": {
+            "rows": 314499,
+            "fraud": 193
+          },
+          "momtsim": {
+            "rows": 85182,
+            "fraud": 11783
+          }
+        },
+        "sampling": "uniform sample (natural fraud rate)"
+      },
+      "threshold": {
+        "available_rows": 830230,
+        "sampled_rows": 400979,
+        "fraud_rows": 11965,
+        "legitimate_rows": 389014,
+        "time_min": 107,
+        "time_max": 378,
+        "by_source": {
+          "paysim": {
+            "rows": 319884,
+            "fraud": 196
+          },
+          "momtsim": {
+            "rows": 81095,
+            "fraud": 11769
+          }
+        },
+        "sampling": "uniform sample (natural fraud rate)"
+      },
+      "test": {
+        "available_rows": 1172740,
+        "sampled_rows": 799842,
+        "fraud_rows": 16669,
+        "legitimate_rows": 783173,
+        "time_min": 127,
+        "time_max": 743,
+        "by_source": {
+          "paysim": {
+            "rows": 626647,
+            "fraud": 2743
+          },
+          "momtsim": {
+            "rows": 173195,
+            "fraud": 13926
+          }
+        },
+        "sampling": "uniform sample (natural fraud rate)"
+      }
+    },
+    "roles": {
+      "train": "model fitting only",
+      "validation": "model/feature-set selection and probability calibration (isotonic)",
+      "threshold": "decision-threshold selection and ThresholdOptimizer fitting for the final fitted model",
+      "test": "final evaluation only; never used for any choice"
+    }
+  },
+  "selected_model": "random_forest",
+  "hyperparameters": "Fixed hyperparameters for every family (no search); one fit per candidate on the train split. Supervised models use balanced class weighting (RF balanced_subsample, LightGBM balanced, XGBoost scale_pos_weight = legitimate/fraud in the training sample). Isolation Forest ignores labels.",
+  "model_comparison": {
+    "post_transaction": {
+      "candidates": {
+        "random_forest": {
+          "overall": {
+            "average_precision": 0.36571,
+            "roc_auc": 0.967556,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 1.0,
+              "roc_auc": 1.0,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.341856,
+              "roc_auc": 0.825878,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.670928,
+          "fit_seconds": 101.2
+        },
+        "xgboost": {
+          "overall": {
+            "average_precision": 0.367604,
+            "roc_auc": 0.967457,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 1.0,
+              "roc_auc": 1.0,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.341251,
+              "roc_auc": 0.825289,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.670625,
+          "fit_seconds": 16.2
+        },
+        "lightgbm": {
+          "overall": {
+            "average_precision": 0.368606,
+            "roc_auc": 0.967658,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 1.0,
+              "roc_auc": 1.0,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.341015,
+              "roc_auc": 0.826366,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.670508,
+          "fit_seconds": 5.8
+        },
+        "isolation_forest": {
+          "overall": {
+            "average_precision": 0.022976,
+            "roc_auc": 0.411532,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 0.002111,
+              "roc_auc": 0.768398,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.083271,
+              "roc_auc": 0.203209,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.042691,
+          "fit_seconds": 10.4
+        },
+        "soft_voting_ensemble": {
+          "overall": {
+            "average_precision": 0.366546,
+            "roc_auc": 0.967432,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 1.0,
+              "roc_auc": 1.0,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.341309,
+              "roc_auc": 0.825159,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.670654,
+          "fit_seconds": null,
+          "members": [
+            "random_forest",
+            "xgboost",
+            "lightgbm"
+          ]
+        }
+      },
+      "selected": "random_forest",
+      "selection_rule": "highest macro-average (per-source) PR-AUC on the validation split"
+    },
+    "pre_authorisation": {
+      "candidates": {
+        "random_forest": {
+          "overall": {
+            "average_precision": 0.356811,
+            "roc_auc": 0.967089,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 1.0,
+              "roc_auc": 1.0,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.340721,
+              "roc_auc": 0.824707,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.670361,
+          "fit_seconds": 65.6
+        },
+        "xgboost": {
+          "overall": {
+            "average_precision": 0.366146,
+            "roc_auc": 0.967401,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 0.981824,
+              "roc_auc": 0.999985,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.344148,
+              "roc_auc": 0.825559,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.662986,
+          "fit_seconds": 7.9
+        },
+        "lightgbm": {
+          "overall": {
+            "average_precision": 0.359744,
+            "roc_auc": 0.967375,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 0.793171,
+              "roc_auc": 0.999928,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.342794,
+              "roc_auc": 0.826001,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.567982,
+          "fit_seconds": 4.3
+        },
+        "isolation_forest": {
+          "overall": {
+            "average_precision": 0.028675,
+            "roc_auc": 0.535085,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 0.002785,
+              "roc_auc": 0.802276,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.083744,
+              "roc_auc": 0.210423,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.043264,
+          "fit_seconds": 8.6
+        },
+        "soft_voting_ensemble": {
+          "overall": {
+            "average_precision": 0.362594,
+            "roc_auc": 0.967326,
+            "rows": 399681,
+            "fraud": 11976
+          },
+          "by_source": {
+            "paysim": {
+              "average_precision": 0.999346,
+              "roc_auc": 1.0,
+              "rows": 314499,
+              "fraud": 193
+            },
+            "momtsim": {
+              "average_precision": 0.343153,
+              "roc_auc": 0.825368,
+              "rows": 85182,
+              "fraud": 11783
+            }
+          },
+          "macro_average_precision": 0.671249,
+          "fit_seconds": null,
+          "members": [
+            "random_forest",
+            "xgboost",
+            "lightgbm"
+          ]
+        }
+      },
+      "selected": "soft_voting_ensemble",
+      "selection_rule": "highest macro-average (per-source) PR-AUC on the validation split"
+    }
+  },
+  "feature_sets": {
+    "post_transaction": {
+      "description": "Post-transaction review: uses balances recorded after the transaction was processed.",
+      "columns": [
+        "amount",
+        "hour_of_day",
+        "sender_balance_before",
+        "amount_to_sender_balance",
+        "sender_balance_after",
+        "recipient_balance_before",
+        "recipient_balance_after",
+        "sender_balance_change",
+        "recipient_balance_change",
+        "sender_balance_error",
+        "recipient_balance_error",
+        "source",
+        "txn_type",
+        "counterparty_type"
+      ]
+    },
+    "pre_authorisation": {
+      "description": "Pre-authorisation: only fields available before the transfer is approved.",
+      "columns": [
+        "amount",
+        "hour_of_day",
+        "sender_balance_before",
+        "amount_to_sender_balance",
+        "source",
+        "txn_type",
+        "counterparty_type"
+      ]
+    }
+  },
+  "feature_ablation": {
+    "post_transaction": {
+      "threshold": 0.280588,
+      "rows": 799842,
+      "fraud": 16669,
+      "average_precision": 0.480866,
+      "roc_auc": 0.983478,
+      "brier_score": 0.012369,
+      "accuracy": 0.960731,
+      "precision": 0.346208,
+      "recall": 0.995321,
+      "f1_score": 0.513725,
+      "false_positive_rate": 0.040005,
+      "alerts_per_10k_transactions": 599.14,
+      "false_alerts_per_10k_transactions": 391.71,
+      "confusion_matrix": {
+        "true_negative": 751842,
+        "false_positive": 31331,
+        "false_negative": 78,
+        "true_positive": 16591
+      }
+    },
+    "pre_authorisation": {
+      "threshold": 0.142857,
+      "rows": 799842,
+      "fraud": 16669,
+      "average_precision": 0.461837,
+      "roc_auc": 0.982925,
+      "brier_score": 0.012679,
+      "accuracy": 0.960525,
+      "precision": 0.34522,
+      "recall": 0.99718,
+      "f1_score": 0.512882,
+      "false_positive_rate": 0.040255,
+      "alerts_per_10k_transactions": 601.98,
+      "false_alerts_per_10k_transactions": 394.17,
+      "confusion_matrix": {
+        "true_negative": 751646,
+        "false_positive": 31527,
+        "false_negative": 47,
+        "true_positive": 16622
+      }
+    },
+    "note": "Pre-authorisation model selected independently among the same candidates on the same rows and splits."
+  },
+  "metrics": {
+    "threshold": 0.280588,
+    "rows": 799842,
+    "fraud": 16669,
+    "average_precision": 0.480866,
+    "roc_auc": 0.983478,
+    "brier_score": 0.012369,
+    "accuracy": 0.960731,
+    "precision": 0.346208,
+    "recall": 0.995321,
+    "f1_score": 0.513725,
+    "false_positive_rate": 0.040005,
+    "alerts_per_10k_transactions": 599.14,
+    "false_alerts_per_10k_transactions": 391.71,
+    "confusion_matrix": {
+      "true_negative": 751842,
+      "false_positive": 31331,
+      "false_negative": 78,
+      "true_positive": 16591
+    }
+  },
+  "evaluation": {
+    "post_transaction": {
+      "overall": {
+        "threshold": 0.280588,
+        "rows": 799842,
+        "fraud": 16669,
+        "average_precision": 0.480866,
+        "roc_auc": 0.983478,
+        "brier_score": 0.012369,
+        "accuracy": 0.960731,
+        "precision": 0.346208,
+        "recall": 0.995321,
+        "f1_score": 0.513725,
+        "false_positive_rate": 0.040005,
+        "alerts_per_10k_transactions": 599.14,
+        "false_alerts_per_10k_transactions": 391.71,
+        "confusion_matrix": {
+          "true_negative": 751842,
+          "false_positive": 31331,
+          "false_negative": 78,
+          "true_positive": 16591
+        }
+      },
+      "by_source": {
+        "paysim": {
+          "threshold": 0.280588,
+          "rows": 626647,
+          "fraud": 2743,
+          "average_precision": 0.999996,
+          "roc_auc": 1.0,
+          "brier_score": 0.000408,
+          "accuracy": 0.999947,
+          "precision": 1.0,
+          "recall": 0.987969,
+          "f1_score": 0.993948,
+          "false_positive_rate": 0.0,
+          "alerts_per_10k_transactions": 43.25,
+          "false_alerts_per_10k_transactions": 0.0,
+          "confusion_matrix": {
+            "true_negative": 623904,
+            "false_positive": 0,
+            "false_negative": 33,
+            "true_positive": 2710
+          }
+        },
+        "momtsim": {
+          "threshold": 0.280588,
+          "rows": 173195,
+          "fraud": 13926,
+          "average_precision": 0.321603,
+          "roc_auc": 0.904062,
+          "brier_score": 0.055644,
+          "accuracy": 0.81884,
+          "precision": 0.30702,
+          "recall": 0.996769,
+          "f1_score": 0.469444,
+          "false_positive_rate": 0.196718,
+          "alerts_per_10k_transactions": 2610.47,
+          "false_alerts_per_10k_transactions": 1809.0,
+          "confusion_matrix": {
+            "true_negative": 127938,
+            "false_positive": 31331,
+            "false_negative": 45,
+            "true_positive": 13881
+          }
+        }
+      },
+      "subsets": {
+        "unseen_senders": {
+          "definition": "Test rows whose sender account first appears in the test period (never seen in train/validation/threshold).",
+          "overall": {
+            "threshold": 0.280588,
+            "rows": 625219,
+            "fraud": 2738,
+            "average_precision": 0.999987,
+            "roc_auc": 1.0,
+            "brier_score": 0.000409,
+            "accuracy": 0.999946,
+            "precision": 0.99963,
+            "recall": 0.987947,
+            "f1_score": 0.993755,
+            "false_positive_rate": 2e-06,
+            "alerts_per_10k_transactions": 43.28,
+            "false_alerts_per_10k_transactions": 0.02,
+            "confusion_matrix": {
+              "true_negative": 622480,
+              "false_positive": 1,
+              "false_negative": 33,
+              "true_positive": 2705
+            }
+          },
+          "by_source": {
+            "paysim": {
+              "threshold": 0.280588,
+              "rows": 625179,
+              "fraud": 2737,
+              "average_precision": 0.999996,
+              "roc_auc": 1.0,
+              "brier_score": 0.000408,
+              "accuracy": 0.999947,
+              "precision": 1.0,
+              "recall": 0.987943,
+              "f1_score": 0.993935,
+              "false_positive_rate": 0.0,
+              "alerts_per_10k_transactions": 43.25,
+              "false_alerts_per_10k_transactions": 0.0,
+              "confusion_matrix": {
+                "true_negative": 622442,
+                "false_positive": 0,
+                "false_negative": 33,
+                "true_positive": 2704
+              }
+            },
+            "momtsim": {
+              "threshold": 0.280588,
+              "rows": 40,
+              "fraud": 1,
+              "average_precision": 1.0,
+              "roc_auc": 1.0,
+              "brier_score": 0.014061,
+              "accuracy": 0.975,
+              "precision": 0.5,
+              "recall": 1.0,
+              "f1_score": 0.666667,
+              "false_positive_rate": 0.025641,
+              "alerts_per_10k_transactions": 500.0,
+              "false_alerts_per_10k_transactions": 250.0,
+              "confusion_matrix": {
+                "true_negative": 38,
+                "false_positive": 1,
+                "false_negative": 0,
+                "true_positive": 1
+              }
+            }
+          }
+        },
+        "seen_senders": {
+          "threshold": 0.280588,
+          "rows": 174623,
+          "fraud": 13931,
+          "average_precision": 0.322125,
+          "roc_auc": 0.904947,
+          "brier_score": 0.055189,
+          "accuracy": 0.820327,
+          "precision": 0.307104,
+          "recall": 0.99677,
+          "f1_score": 0.469542,
+          "false_positive_rate": 0.194969,
+          "alerts_per_10k_transactions": 2589.35,
+          "false_alerts_per_10k_transactions": 1794.15,
+          "confusion_matrix": {
+            "true_negative": 129362,
+            "false_positive": 31330,
+            "false_negative": 45,
+            "true_positive": 13886
+          }
+        }
+      },
+      "calibration": {
+        "brier_score": 0.012369,
+        "expected_calibration_error": 0.000478,
+        "reliability_bins": [
+          {
+            "bin": "0.0-0.1",
+            "rows": 751705,
+            "mean_predicted": 1.2e-05,
+            "observed_fraud_rate": 7e-06
+          },
+          {
+            "bin": "0.1-0.2",
+            "rows": 37,
+            "mean_predicted": 0.1,
+            "observed_fraud_rate": 0.27027
+          },
+          {
+            "bin": "0.2-0.3",
+            "rows": 1348,
+            "mean_predicted": 0.289958,
+            "observed_fraud_rate": 0.319733
+          },
+          {
+            "bin": "0.3-0.4",
+            "rows": 43007,
+            "mean_predicted": 0.303675,
+            "observed_fraud_rate": 0.304578
+          },
+          {
+            "bin": "0.4-0.5",
+            "rows": 540,
+            "mean_predicted": 0.485118,
+            "observed_fraud_rate": 0.596296
+          },
+          {
+            "bin": "0.5-0.6",
+            "rows": 268,
+            "mean_predicted": 0.567249,
+            "observed_fraud_rate": 0.69403
+          },
+          {
+            "bin": "0.6-0.7",
+            "rows": 1296,
+            "mean_predicted": 0.677348,
+            "observed_fraud_rate": 0.791667
+          },
+          {
+            "bin": "0.7-0.8",
+            "rows": 387,
+            "mean_predicted": 0.754076,
+            "observed_fraud_rate": 0.875969
+          },
+          {
+            "bin": "0.9-1.0",
+            "rows": 1254,
+            "mean_predicted": 0.994699,
+            "observed_fraud_rate": 0.997608
+          }
+        ],
+        "note": "Isotonic calibration fitted on the validation split; measured here on the untouched test split."
+      },
+      "threshold_sensitivity": [
+        {
+          "threshold": 0.05,
+          "precision": 0.346157,
+          "recall": 0.9997,
+          "f1_score": 0.51425,
+          "false_positive_rate": 0.04019,
+          "alerts_per_10k_transactions": 601.87,
+          "false_alerts_per_10k_transactions": 393.53
+        },
+        {
+          "threshold": 0.1,
+          "precision": 0.346179,
+          "recall": 0.9997,
+          "f1_score": 0.514273,
+          "false_positive_rate": 0.040187,
+          "alerts_per_10k_transactions": 601.83,
+          "false_alerts_per_10k_transactions": 393.49
+        },
+        {
+          "threshold": 0.2,
+          "precision": 0.346237,
+          "recall": 0.9991,
+          "f1_score": 0.514258,
+          "false_positive_rate": 0.040152,
+          "alerts_per_10k_transactions": 601.37,
+          "false_alerts_per_10k_transactions": 393.15
+        },
+        {
+          "threshold": 0.2806,
+          "precision": 0.346208,
+          "recall": 0.995321,
+          "f1_score": 0.513725,
+          "false_positive_rate": 0.040005,
+          "alerts_per_10k_transactions": 599.14,
+          "false_alerts_per_10k_transactions": 391.71
+        },
+        {
+          "threshold": 0.3,
+          "precision": 0.347001,
+          "recall": 0.973244,
+          "f1_score": 0.511597,
+          "false_positive_rate": 0.038981,
+          "alerts_per_10k_transactions": 584.52,
+          "false_alerts_per_10k_transactions": 381.69
+        },
+        {
+          "threshold": 0.4,
+          "precision": 0.834179,
+          "recall": 0.187414,
+          "f1_score": 0.306064,
+          "false_positive_rate": 0.000793,
+          "alerts_per_10k_transactions": 46.82,
+          "false_alerts_per_10k_transactions": 7.76
+        },
+        {
+          "threshold": 0.5,
+          "precision": 0.874259,
+          "recall": 0.168096,
+          "f1_score": 0.281976,
+          "false_positive_rate": 0.000515,
+          "alerts_per_10k_transactions": 40.07,
+          "false_alerts_per_10k_transactions": 5.04
+        },
+        {
+          "threshold": 0.6,
+          "precision": 0.890705,
+          "recall": 0.156938,
+          "f1_score": 0.266857,
+          "false_positive_rate": 0.00041,
+          "alerts_per_10k_transactions": 36.72,
+          "false_alerts_per_10k_transactions": 4.01
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.968921,
+          "recall": 0.095387,
+          "f1_score": 0.173676,
+          "false_positive_rate": 6.5e-05,
+          "alerts_per_10k_transactions": 20.52,
+          "false_alerts_per_10k_transactions": 0.64
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.997608,
+          "recall": 0.075049,
+          "f1_score": 0.139597,
+          "false_positive_rate": 4e-06,
+          "alerts_per_10k_transactions": 15.68,
+          "false_alerts_per_10k_transactions": 0.04
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.997608,
+          "recall": 0.075049,
+          "f1_score": 0.139597,
+          "false_positive_rate": 4e-06,
+          "alerts_per_10k_transactions": 15.68,
+          "false_alerts_per_10k_transactions": 0.04
+        }
+      ]
+    },
+    "pre_authorisation": {
+      "overall": {
+        "threshold": 0.142857,
+        "rows": 799842,
+        "fraud": 16669,
+        "average_precision": 0.461837,
+        "roc_auc": 0.982925,
+        "brier_score": 0.012679,
+        "accuracy": 0.960525,
+        "precision": 0.34522,
+        "recall": 0.99718,
+        "f1_score": 0.512882,
+        "false_positive_rate": 0.040255,
+        "alerts_per_10k_transactions": 601.98,
+        "false_alerts_per_10k_transactions": 394.17,
+        "confusion_matrix": {
+          "true_negative": 751646,
+          "false_positive": 31527,
+          "false_negative": 47,
+          "true_positive": 16622
+        }
+      },
+      "by_source": {
+        "paysim": {
+          "threshold": 0.142857,
+          "rows": 626647,
+          "fraud": 2743,
+          "average_precision": 0.999468,
+          "roc_auc": 0.999998,
+          "brier_score": 0.000788,
+          "accuracy": 0.999941,
+          "precision": 0.998159,
+          "recall": 0.988334,
+          "f1_score": 0.993222,
+          "false_positive_rate": 8e-06,
+          "alerts_per_10k_transactions": 43.34,
+          "false_alerts_per_10k_transactions": 0.08,
+          "confusion_matrix": {
+            "true_negative": 623899,
+            "false_positive": 5,
+            "false_negative": 32,
+            "true_positive": 2711
+          }
+        },
+        "momtsim": {
+          "threshold": 0.142857,
+          "rows": 173195,
+          "fraud": 13926,
+          "average_precision": 0.322468,
+          "roc_auc": 0.90356,
+          "brier_score": 0.0557,
+          "accuracy": 0.81791,
+          "precision": 0.306187,
+          "recall": 0.998923,
+          "f1_score": 0.468707,
+          "false_positive_rate": 0.197917,
+          "alerts_per_10k_transactions": 2623.23,
+          "false_alerts_per_10k_transactions": 1820.03,
+          "confusion_matrix": {
+            "true_negative": 127747,
+            "false_positive": 31522,
+            "false_negative": 15,
+            "true_positive": 13911
+          }
+        }
+      },
+      "subsets": {
+        "unseen_senders": {
+          "definition": "Test rows whose sender account first appears in the test period (never seen in train/validation/threshold).",
+          "overall": {
+            "threshold": 0.142857,
+            "rows": 625219,
+            "fraud": 2738,
+            "average_precision": 0.999413,
+            "roc_auc": 0.999998,
+            "brier_score": 0.00079,
+            "accuracy": 0.999939,
+            "precision": 0.997788,
+            "recall": 0.988313,
+            "f1_score": 0.993028,
+            "false_positive_rate": 1e-05,
+            "alerts_per_10k_transactions": 43.38,
+            "false_alerts_per_10k_transactions": 0.1,
+            "confusion_matrix": {
+              "true_negative": 622475,
+              "false_positive": 6,
+              "false_negative": 32,
+              "true_positive": 2706
+            }
+          },
+          "by_source": {
+            "paysim": {
+              "threshold": 0.142857,
+              "rows": 625179,
+              "fraud": 2737,
+              "average_precision": 0.999467,
+              "roc_auc": 0.999998,
+              "brier_score": 0.000789,
+              "accuracy": 0.999941,
+              "precision": 0.998155,
+              "recall": 0.988308,
+              "f1_score": 0.993207,
+              "false_positive_rate": 8e-06,
+              "alerts_per_10k_transactions": 43.35,
+              "false_alerts_per_10k_transactions": 0.08,
+              "confusion_matrix": {
+                "true_negative": 622437,
+                "false_positive": 5,
+                "false_negative": 32,
+                "true_positive": 2705
+              }
+            },
+            "momtsim": {
+              "threshold": 0.142857,
+              "rows": 40,
+              "fraud": 1,
+              "average_precision": 1.0,
+              "roc_auc": 1.0,
+              "brier_score": 0.013711,
+              "accuracy": 0.975,
+              "precision": 0.5,
+              "recall": 1.0,
+              "f1_score": 0.666667,
+              "false_positive_rate": 0.025641,
+              "alerts_per_10k_transactions": 500.0,
+              "false_alerts_per_10k_transactions": 250.0,
+              "confusion_matrix": {
+                "true_negative": 38,
+                "false_positive": 1,
+                "false_negative": 0,
+                "true_positive": 1
+              }
+            }
+          }
+        },
+        "seen_senders": {
+          "threshold": 0.142857,
+          "rows": 174623,
+          "fraud": 13931,
+          "average_precision": 0.322992,
+          "roc_auc": 0.904444,
+          "brier_score": 0.055245,
+          "accuracy": 0.819405,
+          "precision": 0.30627,
+          "recall": 0.998923,
+          "f1_score": 0.468805,
+          "false_positive_rate": 0.196158,
+          "alerts_per_10k_transactions": 2602.01,
+          "false_alerts_per_10k_transactions": 1805.09,
+          "confusion_matrix": {
+            "true_negative": 129171,
+            "false_positive": 31521,
+            "false_negative": 15,
+            "true_positive": 13916
+          }
+        }
+      },
+      "calibration": {
+        "brier_score": 0.012679,
+        "expected_calibration_error": 0.000799,
+        "reliability_bins": [
+          {
+            "bin": "0.0-0.1",
+            "rows": 751526,
+            "mean_predicted": 1.1e-05,
+            "observed_fraud_rate": 9e-06
+          },
+          {
+            "bin": "0.1-0.2",
+            "rows": 277,
+            "mean_predicted": 0.13637,
+            "observed_fraud_rate": 0.33213
+          },
+          {
+            "bin": "0.2-0.3",
+            "rows": 51,
+            "mean_predicted": 0.286775,
+            "observed_fraud_rate": 0.627451
+          },
+          {
+            "bin": "0.3-0.4",
+            "rows": 44548,
+            "mean_predicted": 0.304314,
+            "observed_fraud_rate": 0.308746
+          },
+          {
+            "bin": "0.4-0.5",
+            "rows": 378,
+            "mean_predicted": 0.447518,
+            "observed_fraud_rate": 0.645503
+          },
+          {
+            "bin": "0.5-0.6",
+            "rows": 1244,
+            "mean_predicted": 0.569649,
+            "observed_fraud_rate": 0.754823
+          },
+          {
+            "bin": "0.6-0.7",
+            "rows": 572,
+            "mean_predicted": 0.639026,
+            "observed_fraud_rate": 0.723776
+          },
+          {
+            "bin": "0.7-0.8",
+            "rows": 43,
+            "mean_predicted": 0.750525,
+            "observed_fraud_rate": 0.813953
+          },
+          {
+            "bin": "0.8-0.9",
+            "rows": 182,
+            "mean_predicted": 0.821663,
+            "observed_fraud_rate": 0.763736
+          },
+          {
+            "bin": "0.9-1.0",
+            "rows": 1021,
+            "mean_predicted": 0.990323,
+            "observed_fraud_rate": 0.992165
+          }
+        ],
+        "note": "Isotonic calibration fitted on the validation split; measured here on the untouched test split."
+      },
+      "threshold_sensitivity": [
+        {
+          "threshold": 0.05,
+          "precision": 0.344855,
+          "recall": 0.99958,
+          "f1_score": 0.512795,
+          "false_positive_rate": 0.040418,
+          "alerts_per_10k_transactions": 604.07,
+          "false_alerts_per_10k_transactions": 395.75
+        },
+        {
+          "threshold": 0.1,
+          "precision": 0.344855,
+          "recall": 0.99958,
+          "f1_score": 0.512795,
+          "false_positive_rate": 0.040418,
+          "alerts_per_10k_transactions": 604.07,
+          "false_alerts_per_10k_transactions": 395.75
+        },
+        {
+          "threshold": 0.1429,
+          "precision": 0.344928,
+          "recall": 0.994061,
+          "f1_score": 0.512147,
+          "false_positive_rate": 0.040181,
+          "alerts_per_10k_transactions": 600.61,
+          "false_alerts_per_10k_transactions": 393.44
+        },
+        {
+          "threshold": 0.2,
+          "precision": 0.344928,
+          "recall": 0.994061,
+          "f1_score": 0.512147,
+          "false_positive_rate": 0.040181,
+          "alerts_per_10k_transactions": 600.61,
+          "false_alerts_per_10k_transactions": 393.44
+        },
+        {
+          "threshold": 0.3,
+          "precision": 0.344628,
+          "recall": 0.992141,
+          "f1_score": 0.511561,
+          "false_positive_rate": 0.040157,
+          "alerts_per_10k_transactions": 599.97,
+          "false_alerts_per_10k_transactions": 393.2
+        },
+        {
+          "threshold": 0.4,
+          "precision": 0.809302,
+          "recall": 0.167017,
+          "f1_score": 0.276891,
+          "false_positive_rate": 0.000838,
+          "alerts_per_10k_transactions": 43.01,
+          "false_alerts_per_10k_transactions": 8.2
+        },
+        {
+          "threshold": 0.5,
+          "precision": 0.829523,
+          "recall": 0.152379,
+          "f1_score": 0.257463,
+          "false_positive_rate": 0.000667,
+          "alerts_per_10k_transactions": 38.28,
+          "false_alerts_per_10k_transactions": 6.53
+        },
+        {
+          "threshold": 0.6,
+          "precision": 0.880638,
+          "recall": 0.096047,
+          "f1_score": 0.173203,
+          "false_positive_rate": 0.000277,
+          "alerts_per_10k_transactions": 22.73,
+          "false_alerts_per_10k_transactions": 2.71
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.952648,
+          "recall": 0.07121,
+          "f1_score": 0.132515,
+          "false_positive_rate": 7.5e-05,
+          "alerts_per_10k_transactions": 15.58,
+          "false_alerts_per_10k_transactions": 0.74
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.957606,
+          "recall": 0.06911,
+          "f1_score": 0.128917,
+          "false_positive_rate": 6.5e-05,
+          "alerts_per_10k_transactions": 15.04,
+          "false_alerts_per_10k_transactions": 0.64
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.992165,
+          "recall": 0.060771,
+          "f1_score": 0.114528,
+          "false_positive_rate": 1e-05,
+          "alerts_per_10k_transactions": 12.77,
+          "false_alerts_per_10k_transactions": 0.1
+        }
+      ]
+    }
+  },
+  "served_variants_test": {
+    "baseline": {
+      "threshold": 0.280588,
+      "rows": 799842,
+      "fraud": 16669,
+      "average_precision": 0.480866,
+      "roc_auc": 0.983478,
+      "brier_score": 0.012369,
+      "accuracy": 0.960731,
+      "precision": 0.346208,
+      "recall": 0.995321,
+      "f1_score": 0.513725,
+      "false_positive_rate": 0.040005,
+      "alerts_per_10k_transactions": 599.14,
+      "false_alerts_per_10k_transactions": 391.71,
+      "confusion_matrix": {
+        "true_negative": 751842,
+        "false_positive": 31331,
+        "false_negative": 78,
+        "true_positive": 16591
+      }
+    },
+    "reweighted": {
+      "threshold": 0.217391,
+      "rows": 799842,
+      "fraud": 16669,
+      "average_precision": 0.500604,
+      "roc_auc": 0.983506,
+      "brier_score": 0.012334,
+      "accuracy": 0.960671,
+      "precision": 0.346266,
+      "recall": 0.9991,
+      "f1_score": 0.51429,
+      "false_positive_rate": 0.040147,
+      "alerts_per_10k_transactions": 601.32,
+      "false_alerts_per_10k_transactions": 393.1,
+      "confusion_matrix": {
+        "true_negative": 751731,
+        "false_positive": 31442,
+        "false_negative": 15,
+        "true_positive": 16654
+      }
+    }
+  },
+  "fairness_report": {
+    "primary_metric": "false_positive_rate_difference",
+    "descriptive_review_cutoff": 0.1,
+    "by_attribute": {
+      "txn_type": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.45088,
+        "true_positive_rate_difference": 0.01235,
+        "false_positive_rate_difference": 0.35607,
+        "false_positive_rate_ratio": null,
+        "equalized_odds_difference": 0.35607,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {
+          "CASH_IN": [
+            "true_positive_rate",
+            "precision"
+          ],
+          "DEBIT": [
+            "true_positive_rate",
+            "precision"
+          ],
+          "PAYMENT": [
+            "true_positive_rate",
+            "precision"
+          ]
+        },
+        "small_groups": [
+          "CASH_IN",
+          "DEBIT",
+          "PAYMENT"
+        ],
+        "groups": {
+          "CASH_IN": {
+            "count": 188305,
+            "positive_count": 0,
+            "negative_count": 188305,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 188305,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "CASH_OUT": {
+            "count": 225629,
+            "positive_count": 1374,
+            "negative_count": 224255,
+            "predicted_positive_count": 1352,
+            "true_positive": 1352,
+            "false_positive": 0,
+            "false_negative": 22,
+            "true_negative": 224255,
+            "selection_rate": 0.005992137535511836,
+            "true_positive_rate": 0.9839883551673945,
+            "false_positive_rate": 0.0,
+            "precision": 1.0
+          },
+          "DEBIT": {
+            "count": 5384,
+            "positive_count": 0,
+            "negative_count": 5384,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 5384,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "PAYMENT": {
+            "count": 277238,
+            "positive_count": 0,
+            "negative_count": 277238,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 277238,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "TRANSFER": {
+            "count": 103286,
+            "positive_count": 15295,
+            "negative_count": 87991,
+            "predicted_positive_count": 46570,
+            "true_positive": 15239,
+            "false_positive": 31331,
+            "false_negative": 56,
+            "true_negative": 56660,
+            "selection_rate": 0.450883953294735,
+            "true_positive_rate": 0.9963386727688787,
+            "false_positive_rate": 0.3560705072109648,
+            "precision": 0.3272278290745115
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "counterparty_type": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.10455,
+        "true_positive_rate_difference": null,
+        "false_positive_rate_difference": 0.07094,
+        "false_positive_rate_ratio": null,
+        "equalized_odds_difference": 0.07094,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {
+          "Bank": [
+            "true_positive_rate",
+            "precision"
+          ],
+          "Merchant_or_Agent": [
+            "true_positive_rate",
+            "precision"
+          ]
+        },
+        "small_groups": [
+          "Bank",
+          "Merchant_or_Agent"
+        ],
+        "groups": {
+          "Bank": {
+            "count": 859,
+            "positive_count": 0,
+            "negative_count": 859,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 859,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "Customer": {
+            "count": 458353,
+            "positive_count": 16669,
+            "negative_count": 441684,
+            "predicted_positive_count": 47922,
+            "true_positive": 16591,
+            "false_positive": 31331,
+            "false_negative": 78,
+            "true_negative": 410353,
+            "selection_rate": 0.10455260465187312,
+            "true_positive_rate": 0.9953206551082848,
+            "false_positive_rate": 0.07093532933047156,
+            "precision": 0.3462084220191144
+          },
+          "Merchant_or_Agent": {
+            "count": 340630,
+            "positive_count": 0,
+            "negative_count": 340630,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 340630,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "amount_band": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.18965,
+        "true_positive_rate_difference": 0.2747,
+        "false_positive_rate_difference": 0.13814,
+        "false_positive_rate_ratio": null,
+        "equalized_odds_difference": 0.2747,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "Q1_lowest": {
+            "count": 147910,
+            "positive_count": 80,
+            "negative_count": 147830,
+            "predicted_positive_count": 58,
+            "true_positive": 58,
+            "false_positive": 0,
+            "false_negative": 22,
+            "true_negative": 147830,
+            "selection_rate": 0.00039213034953688053,
+            "true_positive_rate": 0.725,
+            "false_positive_rate": 0.0,
+            "precision": 1.0
+          },
+          "Q2": {
+            "count": 169103,
+            "positive_count": 1475,
+            "negative_count": 167628,
+            "predicted_positive_count": 4513,
+            "true_positive": 1474,
+            "false_positive": 3039,
+            "false_negative": 1,
+            "true_negative": 164589,
+            "selection_rate": 0.02668787661957505,
+            "true_positive_rate": 0.9993220338983051,
+            "false_positive_rate": 0.01812942945092705,
+            "precision": 0.32661200974961224
+          },
+          "Q3": {
+            "count": 166041,
+            "positive_count": 10003,
+            "negative_count": 156038,
+            "predicted_positive_count": 31555,
+            "true_positive": 10000,
+            "false_positive": 21555,
+            "false_negative": 3,
+            "true_negative": 134483,
+            "selection_rate": 0.19004342300997945,
+            "true_positive_rate": 0.9997000899730081,
+            "false_positive_rate": 0.1381394275753342,
+            "precision": 0.316906987799081
+          },
+          "Q4": {
+            "count": 158854,
+            "positive_count": 3350,
+            "negative_count": 155504,
+            "predicted_positive_count": 10042,
+            "true_positive": 3325,
+            "false_positive": 6717,
+            "false_negative": 25,
+            "true_negative": 148787,
+            "selection_rate": 0.06321527943898171,
+            "true_positive_rate": 0.9925373134328358,
+            "false_positive_rate": 0.04319503035291697,
+            "precision": 0.3311093407687712
+          },
+          "Q5_highest": {
+            "count": 157934,
+            "positive_count": 1761,
+            "negative_count": 156173,
+            "predicted_positive_count": 1754,
+            "true_positive": 1734,
+            "false_positive": 20,
+            "false_negative": 27,
+            "true_negative": 156153,
+            "selection_rate": 0.011105904998290426,
+            "true_positive_rate": 0.9846678023850085,
+            "false_positive_rate": 0.00012806310950036178,
+            "precision": 0.9885974914481186
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "source": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.25672,
+        "true_positive_rate_difference": 0.0088,
+        "false_positive_rate_difference": 0.19672,
+        "false_positive_rate_ratio": null,
+        "equalized_odds_difference": 0.19672,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "momtsim": {
+            "count": 173195,
+            "positive_count": 13926,
+            "negative_count": 159269,
+            "predicted_positive_count": 45212,
+            "true_positive": 13881,
+            "false_positive": 31331,
+            "false_negative": 45,
+            "true_negative": 127938,
+            "selection_rate": 0.26104679696296085,
+            "true_positive_rate": 0.9967686342093925,
+            "false_positive_rate": 0.19671750309225272,
+            "precision": 0.3070202601079359
+          },
+          "paysim": {
+            "count": 626647,
+            "positive_count": 2743,
+            "negative_count": 623904,
+            "predicted_positive_count": 2710,
+            "true_positive": 2710,
+            "false_positive": 0,
+            "false_negative": 33,
+            "true_negative": 623904,
+            "selection_rate": 0.004324603804055553,
+            "true_positive_rate": 0.987969376594969,
+            "false_positive_rate": 0.0,
+            "precision": 1.0
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "simA_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00282,
+        "true_positive_rate_difference": 0.00302,
+        "false_positive_rate_difference": 0.0023,
+        "false_positive_rate_ratio": 1.05918,
+        "equalized_odds_difference": 0.00302,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "female": {
+            "count": 408449,
+            "positive_count": 8645,
+            "negative_count": 399804,
+            "predicted_positive_count": 25036,
+            "true_positive": 8592,
+            "false_positive": 16444,
+            "false_negative": 53,
+            "true_negative": 383360,
+            "selection_rate": 0.06129529023207304,
+            "true_positive_rate": 0.9938692886061307,
+            "false_positive_rate": 0.04113015377534992,
+            "precision": 0.34318581243010066
+          },
+          "male": {
+            "count": 391393,
+            "positive_count": 8024,
+            "negative_count": 383369,
+            "predicted_positive_count": 22886,
+            "true_positive": 7999,
+            "false_positive": 14887,
+            "false_negative": 25,
+            "true_negative": 368482,
+            "selection_rate": 0.05847319701680919,
+            "true_positive_rate": 0.9968843469591226,
+            "false_positive_rate": 0.03883203910592667,
+            "precision": 0.3495149873284978
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simA_residence": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00125,
+        "true_positive_rate_difference": 0.00071,
+        "false_positive_rate_difference": 0.00053,
+        "false_positive_rate_ratio": 1.01347,
+        "equalized_odds_difference": 0.00071,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural": {
+            "count": 473217,
+            "positive_count": 10007,
+            "negative_count": 463210,
+            "predicted_positive_count": 28595,
+            "true_positive": 9963,
+            "false_positive": 18632,
+            "false_negative": 44,
+            "true_negative": 444578,
+            "selection_rate": 0.06042682321218384,
+            "true_positive_rate": 0.9956030778455082,
+            "false_positive_rate": 0.040223656656807924,
+            "precision": 0.34841755551669873
+          },
+          "urban": {
+            "count": 326625,
+            "positive_count": 6662,
+            "negative_count": 319963,
+            "predicted_positive_count": 19327,
+            "true_positive": 6628,
+            "false_positive": 12699,
+            "false_negative": 34,
+            "true_negative": 307264,
+            "selection_rate": 0.0591718331419824,
+            "true_positive_rate": 0.9948964274992494,
+            "false_positive_rate": 0.03968896403646672,
+            "precision": 0.3429399285972991
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simA_income_band": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.0018,
+        "true_positive_rate_difference": 0.00233,
+        "false_positive_rate_difference": 0.00147,
+        "false_positive_rate_ratio": 1.03722,
+        "equalized_odds_difference": 0.00233,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "high": {
+            "count": 267203,
+            "positive_count": 5677,
+            "negative_count": 261526,
+            "predicted_positive_count": 16329,
+            "true_positive": 5645,
+            "false_positive": 10684,
+            "false_negative": 32,
+            "true_negative": 250842,
+            "selection_rate": 0.06111084082139796,
+            "true_positive_rate": 0.994363220010569,
+            "false_positive_rate": 0.04085253473841989,
+            "precision": 0.3457039622757058
+          },
+          "low": {
+            "count": 265964,
+            "positive_count": 5545,
+            "negative_count": 260419,
+            "predicted_positive_count": 15774,
+            "true_positive": 5517,
+            "false_positive": 10257,
+            "false_negative": 28,
+            "true_negative": 250162,
+            "selection_rate": 0.059308778631694516,
+            "true_positive_rate": 0.9949504057709648,
+            "false_positive_rate": 0.039386527096717215,
+            "precision": 0.3497527577025485
+          },
+          "middle": {
+            "count": 266675,
+            "positive_count": 5447,
+            "negative_count": 261228,
+            "predicted_positive_count": 15819,
+            "true_positive": 5429,
+            "false_positive": 10390,
+            "false_negative": 18,
+            "true_negative": 250838,
+            "selection_rate": 0.0593193962688666,
+            "true_positive_rate": 0.9966954286763356,
+            "false_positive_rate": 0.039773684291117335,
+            "precision": 0.3431948922182186
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00253,
+        "true_positive_rate_difference": 0.00182,
+        "false_positive_rate_difference": 0.00184,
+        "false_positive_rate_ratio": 1.04719,
+        "equalized_odds_difference": 0.00184,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "female": {
+            "count": 403324,
+            "positive_count": 8247,
+            "negative_count": 395077,
+            "predicted_positive_count": 23660,
+            "true_positive": 8216,
+            "false_positive": 15444,
+            "false_negative": 31,
+            "true_negative": 379633,
+            "selection_rate": 0.05866251450446787,
+            "true_positive_rate": 0.9962410573541894,
+            "false_positive_rate": 0.03909111388412892,
+            "precision": 0.34725274725274724
+          },
+          "male": {
+            "count": 396518,
+            "positive_count": 8422,
+            "negative_count": 388096,
+            "predicted_positive_count": 24262,
+            "true_positive": 8375,
+            "false_positive": 15887,
+            "false_negative": 47,
+            "true_negative": 372209,
+            "selection_rate": 0.06118763839220414,
+            "true_positive_rate": 0.9944193778199952,
+            "false_positive_rate": 0.04093574785620053,
+            "precision": 0.3451900090676778
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_residence": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00226,
+        "true_positive_rate_difference": 0.00191,
+        "false_positive_rate_difference": 0.00042,
+        "false_positive_rate_ratio": 1.0106,
+        "equalized_odds_difference": 0.00191,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural": {
+            "count": 470658,
+            "positive_count": 9442,
+            "negative_count": 461216,
+            "predicted_positive_count": 27761,
+            "true_positive": 9390,
+            "false_positive": 18371,
+            "false_negative": 52,
+            "true_negative": 442845,
+            "selection_rate": 0.05898338071380918,
+            "true_positive_rate": 0.9944926922262233,
+            "false_positive_rate": 0.03983166238812184,
+            "precision": 0.33824429955693236
+          },
+          "urban": {
+            "count": 329184,
+            "positive_count": 7227,
+            "negative_count": 321957,
+            "predicted_positive_count": 20161,
+            "true_positive": 7201,
+            "false_positive": 12960,
+            "false_negative": 26,
+            "true_negative": 308997,
+            "selection_rate": 0.06124538252162924,
+            "true_positive_rate": 0.9964023799640238,
+            "false_positive_rate": 0.04025382271545579,
+            "precision": 0.3571747433163038
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_income_band": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00722,
+        "true_positive_rate_difference": 0.00362,
+        "false_positive_rate_difference": 0.0006,
+        "false_positive_rate_ratio": 1.01507,
+        "equalized_odds_difference": 0.00362,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "high": {
+            "count": 267775,
+            "positive_count": 6734,
+            "negative_count": 261041,
+            "predicted_positive_count": 17226,
+            "true_positive": 6714,
+            "false_positive": 10512,
+            "false_negative": 20,
+            "true_negative": 250529,
+            "selection_rate": 0.06433012790589114,
+            "true_positive_rate": 0.9970299970299971,
+            "false_positive_rate": 0.04026953620312518,
+            "precision": 0.3897596656217346
+          },
+          "low": {
+            "count": 259232,
+            "positive_count": 4621,
+            "negative_count": 254611,
+            "predicted_positive_count": 14804,
+            "true_positive": 4598,
+            "false_positive": 10206,
+            "false_negative": 23,
+            "true_negative": 244405,
+            "selection_rate": 0.05710714726576966,
+            "true_positive_rate": 0.9950227223544688,
+            "false_positive_rate": 0.040084678195364695,
+            "precision": 0.310591731964334
+          },
+          "middle": {
+            "count": 272835,
+            "positive_count": 5314,
+            "negative_count": 267521,
+            "predicted_positive_count": 15892,
+            "true_positive": 5279,
+            "false_positive": 10613,
+            "false_negative": 35,
+            "true_negative": 256908,
+            "selection_rate": 0.058247658841424306,
+            "true_positive_rate": 0.993413624388408,
+            "false_positive_rate": 0.039671651945080946,
+            "precision": 0.33217971306317645
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simA_residence_x_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00562,
+        "true_positive_rate_difference": 0.00355,
+        "false_positive_rate_difference": 0.00426,
+        "false_positive_rate_ratio": 1.11354,
+        "equalized_odds_difference": 0.00426,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural|female": {
+            "count": 240708,
+            "positive_count": 5096,
+            "negative_count": 235612,
+            "predicted_positive_count": 14652,
+            "true_positive": 5065,
+            "false_positive": 9587,
+            "false_negative": 31,
+            "true_negative": 226025,
+            "selection_rate": 0.06087043222493644,
+            "true_positive_rate": 0.993916797488226,
+            "false_positive_rate": 0.04068977810977369,
+            "precision": 0.3456865956865957
+          },
+          "rural|male": {
+            "count": 232509,
+            "positive_count": 4911,
+            "negative_count": 227598,
+            "predicted_positive_count": 13943,
+            "true_positive": 4898,
+            "false_positive": 9045,
+            "false_negative": 13,
+            "true_negative": 218553,
+            "selection_rate": 0.059967571147783526,
+            "true_positive_rate": 0.9973528812869069,
+            "false_positive_rate": 0.03974112250547017,
+            "precision": 0.35128738435057016
+          },
+          "urban|female": {
+            "count": 167741,
+            "positive_count": 3549,
+            "negative_count": 164192,
+            "predicted_positive_count": 10384,
+            "true_positive": 3527,
+            "false_positive": 6857,
+            "false_negative": 22,
+            "true_negative": 157335,
+            "selection_rate": 0.06190496062381887,
+            "true_positive_rate": 0.9938010707241477,
+            "false_positive_rate": 0.041762083414539075,
+            "precision": 0.33965716486902925
+          },
+          "urban|male": {
+            "count": 158884,
+            "positive_count": 3113,
+            "negative_count": 155771,
+            "predicted_positive_count": 8943,
+            "true_positive": 3101,
+            "false_positive": 5842,
+            "false_negative": 12,
+            "true_negative": 149929,
+            "selection_rate": 0.05628634727222376,
+            "true_positive_rate": 0.9961451975586251,
+            "false_positive_rate": 0.037503771562100774,
+            "precision": 0.34675164933467517
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_residence_x_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00481,
+        "true_positive_rate_difference": 0.00377,
+        "false_positive_rate_difference": 0.00342,
+        "false_positive_rate_ratio": 1.08957,
+        "equalized_odds_difference": 0.00377,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural|female": {
+            "count": 241145,
+            "positive_count": 4677,
+            "negative_count": 236468,
+            "predicted_positive_count": 13680,
+            "true_positive": 4655,
+            "false_positive": 9025,
+            "false_negative": 22,
+            "true_negative": 227443,
+            "selection_rate": 0.05672935370834975,
+            "true_positive_rate": 0.9952961299978619,
+            "false_positive_rate": 0.038165840621141124,
+            "precision": 0.3402777777777778
+          },
+          "rural|male": {
+            "count": 229513,
+            "positive_count": 4765,
+            "negative_count": 224748,
+            "predicted_positive_count": 14081,
+            "true_positive": 4735,
+            "false_positive": 9346,
+            "false_negative": 30,
+            "true_negative": 215402,
+            "selection_rate": 0.061351644569152944,
+            "true_positive_rate": 0.993704092339979,
+            "false_positive_rate": 0.04158435225230035,
+            "precision": 0.33626873091399756
+          },
+          "urban|female": {
+            "count": 162179,
+            "positive_count": 3570,
+            "negative_count": 158609,
+            "predicted_positive_count": 9980,
+            "true_positive": 3561,
+            "false_positive": 6419,
+            "false_negative": 9,
+            "true_negative": 152190,
+            "selection_rate": 0.0615369437473409,
+            "true_positive_rate": 0.9974789915966387,
+            "false_positive_rate": 0.04047059120226469,
+            "precision": 0.356813627254509
+          },
+          "urban|male": {
+            "count": 167005,
+            "positive_count": 3657,
+            "negative_count": 163348,
+            "predicted_positive_count": 10181,
+            "true_positive": 3640,
+            "false_positive": 6541,
+            "false_negative": 17,
+            "true_negative": 156807,
+            "selection_rate": 0.060962246639322176,
+            "true_positive_rate": 0.9953513809133169,
+            "false_positive_rate": 0.040043343046746824,
+            "precision": 0.3575287299872311
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      }
+    },
+    "overall_gap_exceeds_descriptive_threshold": true,
+    "demographic_attributes_observed": [],
+    "simulated_demographic_attributes": [
+      "simA_sex",
+      "simA_residence",
+      "simA_income_band",
+      "simB_sex",
+      "simB_residence",
+      "simB_income_band",
+      "simA_residence_x_sex",
+      "simB_residence_x_sex"
+    ],
+    "interpretation": "No real demographic attributes exist in either source. Operational groups are transaction strata; sim* attributes are simulated scenarios and are reported separately.",
+    "by_attribute_pre_authorisation": {
+      "txn_type": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.45317,
+        "true_positive_rate_difference": 0.02152,
+        "false_positive_rate_difference": 0.3583,
+        "false_positive_rate_ratio": null,
+        "equalized_odds_difference": 0.3583,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {
+          "CASH_IN": [
+            "true_positive_rate",
+            "precision"
+          ],
+          "DEBIT": [
+            "true_positive_rate",
+            "precision"
+          ],
+          "PAYMENT": [
+            "true_positive_rate",
+            "precision"
+          ]
+        },
+        "small_groups": [
+          "CASH_IN",
+          "DEBIT",
+          "PAYMENT"
+        ],
+        "groups": {
+          "CASH_IN": {
+            "count": 188305,
+            "positive_count": 0,
+            "negative_count": 188305,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 188305,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "CASH_OUT": {
+            "count": 225629,
+            "positive_count": 1374,
+            "negative_count": 224255,
+            "predicted_positive_count": 1343,
+            "true_positive": 1343,
+            "false_positive": 0,
+            "false_negative": 31,
+            "true_negative": 224255,
+            "selection_rate": 0.005952249046000293,
+            "true_positive_rate": 0.9774381368267832,
+            "false_positive_rate": 0.0,
+            "precision": 1.0
+          },
+          "DEBIT": {
+            "count": 5384,
+            "positive_count": 0,
+            "negative_count": 5384,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 5384,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "PAYMENT": {
+            "count": 277238,
+            "positive_count": 0,
+            "negative_count": 277238,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 277238,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "TRANSFER": {
+            "count": 103286,
+            "positive_count": 15295,
+            "negative_count": 87991,
+            "predicted_positive_count": 46806,
+            "true_positive": 15279,
+            "false_positive": 31527,
+            "false_negative": 16,
+            "true_negative": 56464,
+            "selection_rate": 0.4531688709021552,
+            "true_positive_rate": 0.998953906505394,
+            "false_positive_rate": 0.3582980077507927,
+            "precision": 0.3264325086527368
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "counterparty_type": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.10505,
+        "true_positive_rate_difference": null,
+        "false_positive_rate_difference": 0.07138,
+        "false_positive_rate_ratio": null,
+        "equalized_odds_difference": 0.07138,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {
+          "Bank": [
+            "true_positive_rate",
+            "precision"
+          ],
+          "Merchant_or_Agent": [
+            "true_positive_rate",
+            "precision"
+          ]
+        },
+        "small_groups": [
+          "Bank",
+          "Merchant_or_Agent"
+        ],
+        "groups": {
+          "Bank": {
+            "count": 859,
+            "positive_count": 0,
+            "negative_count": 859,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 859,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          },
+          "Customer": {
+            "count": 458353,
+            "positive_count": 16669,
+            "negative_count": 441684,
+            "predicted_positive_count": 48149,
+            "true_positive": 16622,
+            "false_positive": 31527,
+            "false_negative": 47,
+            "true_negative": 410157,
+            "selection_rate": 0.10504785612835522,
+            "true_positive_rate": 0.9971803947447357,
+            "false_positive_rate": 0.07137908550004075,
+            "precision": 0.34522004610687657
+          },
+          "Merchant_or_Agent": {
+            "count": 340630,
+            "positive_count": 0,
+            "negative_count": 340630,
+            "predicted_positive_count": 0,
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 340630,
+            "selection_rate": 0.0,
+            "true_positive_rate": null,
+            "false_positive_rate": 0.0,
+            "precision": null
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "amount_band": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.18956,
+        "true_positive_rate_difference": 0.04851,
+        "false_positive_rate_difference": 0.13829,
+        "false_positive_rate_ratio": null,
+        "equalized_odds_difference": 0.13829,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "Q1_lowest": {
+            "count": 147910,
+            "positive_count": 80,
+            "negative_count": 147830,
+            "predicted_positive_count": 76,
+            "true_positive": 76,
+            "false_positive": 0,
+            "false_negative": 4,
+            "true_negative": 147830,
+            "selection_rate": 0.0005138259752552228,
+            "true_positive_rate": 0.95,
+            "false_positive_rate": 0.0,
+            "precision": 1.0
+          },
+          "Q2": {
+            "count": 169103,
+            "positive_count": 1475,
+            "negative_count": 167628,
+            "predicted_positive_count": 4516,
+            "true_positive": 1471,
+            "false_positive": 3045,
+            "false_negative": 4,
+            "true_negative": 164583,
+            "selection_rate": 0.026705617286505858,
+            "true_positive_rate": 0.9972881355932204,
+            "false_positive_rate": 0.018165222993771924,
+            "precision": 0.3257307351638618
+          },
+          "Q3": {
+            "count": 166041,
+            "positive_count": 10003,
+            "negative_count": 156038,
+            "predicted_positive_count": 31560,
+            "true_positive": 9982,
+            "false_positive": 21578,
+            "false_negative": 21,
+            "true_negative": 134460,
+            "selection_rate": 0.190073536054348,
+            "true_positive_rate": 0.9979006298110566,
+            "false_positive_rate": 0.13828682756764377,
+            "precision": 0.31628643852978455
+          },
+          "Q4": {
+            "count": 158854,
+            "positive_count": 3350,
+            "negative_count": 155504,
+            "predicted_positive_count": 10220,
+            "true_positive": 3345,
+            "false_positive": 6875,
+            "false_negative": 5,
+            "true_negative": 148629,
+            "selection_rate": 0.06433580520477923,
+            "true_positive_rate": 0.9985074626865672,
+            "false_positive_rate": 0.044211081386973966,
+            "precision": 0.3272994129158513
+          },
+          "Q5_highest": {
+            "count": 157934,
+            "positive_count": 1761,
+            "negative_count": 156173,
+            "predicted_positive_count": 1777,
+            "true_positive": 1748,
+            "false_positive": 29,
+            "false_negative": 13,
+            "true_negative": 156144,
+            "selection_rate": 0.011251535451517723,
+            "true_positive_rate": 0.9926178307779671,
+            "false_positive_rate": 0.00018569150877552457,
+            "precision": 0.983680360157569
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "source": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.25799,
+        "true_positive_rate_difference": 0.01059,
+        "false_positive_rate_difference": 0.19791,
+        "false_positive_rate_ratio": 24696.20816,
+        "equalized_odds_difference": 0.19791,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": true,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "momtsim": {
+            "count": 173195,
+            "positive_count": 13926,
+            "negative_count": 159269,
+            "predicted_positive_count": 45433,
+            "true_positive": 13911,
+            "false_positive": 31522,
+            "false_negative": 15,
+            "true_negative": 127747,
+            "selection_rate": 0.262322815323768,
+            "true_positive_rate": 0.9989228780697975,
+            "false_positive_rate": 0.1979167320696432,
+            "precision": 0.3061871327009002
+          },
+          "paysim": {
+            "count": 626647,
+            "positive_count": 2743,
+            "negative_count": 623904,
+            "predicted_positive_count": 2716,
+            "true_positive": 2711,
+            "false_positive": 5,
+            "false_negative": 32,
+            "true_negative": 623899,
+            "selection_rate": 0.004334178572625418,
+            "true_positive_rate": 0.988333940940576,
+            "false_positive_rate": 8.014053444119608e-06,
+            "precision": 0.998159057437408
+          }
+        },
+        "attribute_type": "operational",
+        "interpretation": "Descriptive differences across transaction categories; operational strata, not demographic proxies."
+      },
+      "simA_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00289,
+        "true_positive_rate_difference": 0.00135,
+        "false_positive_rate_difference": 0.00233,
+        "false_positive_rate_ratio": 1.05974,
+        "equalized_odds_difference": 0.00233,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "female": {
+            "count": 408449,
+            "positive_count": 8645,
+            "negative_count": 399804,
+            "predicted_positive_count": 25166,
+            "true_positive": 8615,
+            "false_positive": 16551,
+            "false_negative": 30,
+            "true_negative": 383253,
+            "selection_rate": 0.06161356742212614,
+            "true_positive_rate": 0.9965297860034702,
+            "false_positive_rate": 0.04139778491460816,
+            "precision": 0.34232694905825317
+          },
+          "male": {
+            "count": 391393,
+            "positive_count": 8024,
+            "negative_count": 383369,
+            "predicted_positive_count": 22983,
+            "true_positive": 8007,
+            "false_positive": 14976,
+            "false_negative": 17,
+            "true_negative": 368393,
+            "selection_rate": 0.05872102975781376,
+            "true_positive_rate": 0.9978813559322034,
+            "false_positive_rate": 0.03906419141871147,
+            "precision": 0.34838793891136927
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simA_residence": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00123,
+        "true_positive_rate_difference": 0.00045,
+        "false_positive_rate_difference": 0.00054,
+        "false_positive_rate_ratio": 1.0134,
+        "equalized_odds_difference": 0.00054,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural": {
+            "count": 473217,
+            "positive_count": 10007,
+            "negative_count": 463210,
+            "predicted_positive_count": 28725,
+            "true_positive": 9977,
+            "false_positive": 18748,
+            "false_negative": 30,
+            "true_negative": 444462,
+            "selection_rate": 0.06070153861758982,
+            "true_positive_rate": 0.9970020985310283,
+            "false_positive_rate": 0.04047408302929557,
+            "precision": 0.34732811140121844
+          },
+          "urban": {
+            "count": 326625,
+            "positive_count": 6662,
+            "negative_count": 319963,
+            "predicted_positive_count": 19424,
+            "true_positive": 6645,
+            "false_positive": 12779,
+            "false_negative": 17,
+            "true_negative": 307184,
+            "selection_rate": 0.059468809797168,
+            "true_positive_rate": 0.9974482137496248,
+            "false_positive_rate": 0.03993899294605939,
+            "precision": 0.34210255354200986
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simA_income_band": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00185,
+        "true_positive_rate_difference": 0.004,
+        "false_positive_rate_difference": 0.0015,
+        "false_positive_rate_ratio": 1.03772,
+        "equalized_odds_difference": 0.004,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "high": {
+            "count": 267203,
+            "positive_count": 5677,
+            "negative_count": 261526,
+            "predicted_positive_count": 16407,
+            "true_positive": 5647,
+            "false_positive": 10760,
+            "false_negative": 30,
+            "true_negative": 250766,
+            "selection_rate": 0.06140275371159755,
+            "true_positive_rate": 0.9947155187599084,
+            "false_positive_rate": 0.041143136820048484,
+            "precision": 0.3441823611872981
+          },
+          "low": {
+            "count": 265964,
+            "positive_count": 5545,
+            "negative_count": 260419,
+            "predicted_positive_count": 15860,
+            "true_positive": 5535,
+            "false_positive": 10325,
+            "false_negative": 10,
+            "true_negative": 250094,
+            "selection_rate": 0.05963213066430043,
+            "true_positive_rate": 0.9981965734896303,
+            "false_positive_rate": 0.03964764475710297,
+            "precision": 0.3489911727616646
+          },
+          "middle": {
+            "count": 266675,
+            "positive_count": 5447,
+            "negative_count": 261228,
+            "predicted_positive_count": 15882,
+            "true_positive": 5440,
+            "false_positive": 10442,
+            "false_negative": 7,
+            "true_negative": 250786,
+            "selection_rate": 0.059555638886284804,
+            "true_positive_rate": 0.9987148889296861,
+            "false_positive_rate": 0.03997274411625094,
+            "precision": 0.342526130210301
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.0025,
+        "true_positive_rate_difference": 0.0015,
+        "false_positive_rate_difference": 0.00181,
+        "false_positive_rate_ratio": 1.04607,
+        "equalized_odds_difference": 0.00181,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "female": {
+            "count": 403324,
+            "positive_count": 8247,
+            "negative_count": 395077,
+            "predicted_positive_count": 23779,
+            "true_positive": 8230,
+            "false_positive": 15549,
+            "false_negative": 17,
+            "true_negative": 379528,
+            "selection_rate": 0.05895756265434241,
+            "true_positive_rate": 0.9979386443555233,
+            "false_positive_rate": 0.03935688486041961,
+            "precision": 0.34610370494974557
+          },
+          "male": {
+            "count": 396518,
+            "positive_count": 8422,
+            "negative_count": 388096,
+            "predicted_positive_count": 24370,
+            "true_positive": 8392,
+            "false_positive": 15978,
+            "false_negative": 30,
+            "true_negative": 372118,
+            "selection_rate": 0.061460009381667416,
+            "true_positive_rate": 0.9964379007361672,
+            "false_positive_rate": 0.04117022592348285,
+            "precision": 0.34435781698810014
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_residence": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00222,
+        "true_positive_rate_difference": 0.00156,
+        "false_positive_rate_difference": 0.00038,
+        "false_positive_rate_ratio": 1.00953,
+        "equalized_odds_difference": 0.00156,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural": {
+            "count": 470658,
+            "positive_count": 9442,
+            "negative_count": 461216,
+            "predicted_positive_count": 27903,
+            "true_positive": 9409,
+            "false_positive": 18494,
+            "false_negative": 33,
+            "true_negative": 442722,
+            "selection_rate": 0.05928508598600257,
+            "true_positive_rate": 0.9965049777589494,
+            "false_positive_rate": 0.04009834871296746,
+            "precision": 0.3372038848869297
+          },
+          "urban": {
+            "count": 329184,
+            "positive_count": 7227,
+            "negative_count": 321957,
+            "predicted_positive_count": 20246,
+            "true_positive": 7213,
+            "false_positive": 13033,
+            "false_negative": 14,
+            "true_negative": 308924,
+            "selection_rate": 0.061503596772625645,
+            "true_positive_rate": 0.9980628199806282,
+            "false_positive_rate": 0.040480561068714144,
+            "precision": 0.35626790477131287
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_income_band": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00718,
+        "true_positive_rate_difference": 0.00287,
+        "false_positive_rate_difference": 0.00068,
+        "false_positive_rate_ratio": 1.01704,
+        "equalized_odds_difference": 0.00287,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "high": {
+            "count": 267775,
+            "positive_count": 6734,
+            "negative_count": 261041,
+            "predicted_positive_count": 17300,
+            "true_positive": 6713,
+            "false_positive": 10587,
+            "false_negative": 21,
+            "true_negative": 250454,
+            "selection_rate": 0.0646064793203249,
+            "true_positive_rate": 0.9968814968814969,
+            "false_positive_rate": 0.04055684739178903,
+            "precision": 0.38803468208092484
+          },
+          "low": {
+            "count": 259232,
+            "positive_count": 4621,
+            "negative_count": 254611,
+            "predicted_positive_count": 14888,
+            "true_positive": 4616,
+            "false_positive": 10272,
+            "false_negative": 5,
+            "true_negative": 244339,
+            "selection_rate": 0.05743118133563758,
+            "true_positive_rate": 0.9989179831205367,
+            "false_positive_rate": 0.04034389716076682,
+            "precision": 0.31004836109618483
+          },
+          "middle": {
+            "count": 272835,
+            "positive_count": 5314,
+            "negative_count": 267521,
+            "predicted_positive_count": 15961,
+            "true_positive": 5293,
+            "false_positive": 10668,
+            "false_negative": 21,
+            "true_negative": 256853,
+            "selection_rate": 0.05850055894588304,
+            "true_positive_rate": 0.9960481746330447,
+            "false_positive_rate": 0.03987724328183582,
+            "precision": 0.33162082576279683
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simA_residence_x_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00577,
+        "true_positive_rate_difference": 0.00269,
+        "false_positive_rate_difference": 0.00435,
+        "false_positive_rate_ratio": 1.11523,
+        "equalized_odds_difference": 0.00435,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural|female": {
+            "count": 240708,
+            "positive_count": 5096,
+            "negative_count": 235612,
+            "predicted_positive_count": 14720,
+            "true_positive": 5074,
+            "false_positive": 9646,
+            "false_negative": 22,
+            "true_negative": 225966,
+            "selection_rate": 0.06115293218339233,
+            "true_positive_rate": 0.9956828885400314,
+            "false_positive_rate": 0.04094018980357537,
+            "precision": 0.34470108695652174
+          },
+          "rural|male": {
+            "count": 232509,
+            "positive_count": 4911,
+            "negative_count": 227598,
+            "predicted_positive_count": 14005,
+            "true_positive": 4903,
+            "false_positive": 9102,
+            "false_negative": 8,
+            "true_negative": 218496,
+            "selection_rate": 0.060234227492269116,
+            "true_positive_rate": 0.9983710038688658,
+            "false_positive_rate": 0.03999156407349801,
+            "precision": 0.350089253837915
+          },
+          "urban|female": {
+            "count": 167741,
+            "positive_count": 3549,
+            "negative_count": 164192,
+            "predicted_positive_count": 10446,
+            "true_positive": 3541,
+            "false_positive": 6905,
+            "false_negative": 8,
+            "true_negative": 157287,
+            "selection_rate": 0.06227457806976231,
+            "true_positive_rate": 0.99774584389969,
+            "false_positive_rate": 0.04205442408887156,
+            "precision": 0.33898142829791306
+          },
+          "urban|male": {
+            "count": 158884,
+            "positive_count": 3113,
+            "negative_count": 155771,
+            "predicted_positive_count": 8978,
+            "true_positive": 3104,
+            "false_positive": 5874,
+            "false_negative": 9,
+            "true_negative": 149897,
+            "selection_rate": 0.05650663377054958,
+            "true_positive_rate": 0.9971088981689689,
+            "false_positive_rate": 0.03770920132758986,
+            "precision": 0.3457340164847405
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      },
+      "simB_residence_x_sex": {
+        "primary_metric": "false_positive_rate_difference",
+        "selection_rate_difference": 0.00469,
+        "true_positive_rate_difference": 0.00301,
+        "false_positive_rate_difference": 0.00333,
+        "false_positive_rate_ratio": 1.08661,
+        "equalized_odds_difference": 0.00333,
+        "descriptive_review_cutoff": 0.1,
+        "gap_exceeds_descriptive_threshold": false,
+        "undefined_rates": {},
+        "small_groups": [],
+        "groups": {
+          "rural|female": {
+            "count": 241145,
+            "positive_count": 4677,
+            "negative_count": 236468,
+            "predicted_positive_count": 13763,
+            "true_positive": 4665,
+            "false_positive": 9098,
+            "false_negative": 12,
+            "true_negative": 227370,
+            "selection_rate": 0.057073544962574385,
+            "true_positive_rate": 0.9974342527261065,
+            "false_positive_rate": 0.03847455046771656,
+            "precision": 0.3389522633146843
+          },
+          "rural|male": {
+            "count": 229513,
+            "positive_count": 4765,
+            "negative_count": 224748,
+            "predicted_positive_count": 14140,
+            "true_positive": 4744,
+            "false_positive": 9396,
+            "false_negative": 21,
+            "true_negative": 215352,
+            "selection_rate": 0.061608710617699215,
+            "true_positive_rate": 0.9955928646379854,
+            "false_positive_rate": 0.041806823642479576,
+            "precision": 0.3355021216407355
+          },
+          "urban|female": {
+            "count": 162179,
+            "positive_count": 3570,
+            "negative_count": 158609,
+            "predicted_positive_count": 10016,
+            "true_positive": 3565,
+            "false_positive": 6451,
+            "false_negative": 5,
+            "true_negative": 152158,
+            "selection_rate": 0.061758920698734114,
+            "true_positive_rate": 0.9985994397759104,
+            "false_positive_rate": 0.040672345201091996,
+            "precision": 0.3559305111821086
+          },
+          "urban|male": {
+            "count": 167005,
+            "positive_count": 3657,
+            "negative_count": 163348,
+            "predicted_positive_count": 10230,
+            "true_positive": 3648,
+            "false_positive": 6582,
+            "false_negative": 9,
+            "true_negative": 156766,
+            "selection_rate": 0.06125565102841232,
+            "true_positive_rate": 0.9975389663658737,
+            "false_positive_rate": 0.04029434091632588,
+            "precision": 0.35659824046920824
+          }
+        },
+        "attribute_type": "simulated_demographic",
+        "interpretation": "SIMULATED groups (see data/pooled/manifest.json). Describes model behaviour under an imposed construction; not evidence about Sierra Leonean customers."
+      }
+    },
+    "offline_mitigation": {
+      "txn_type": {
+        "attribute_type": "operational",
+        "baseline": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.45088,
+          "true_positive_rate_difference": 0.01235,
+          "false_positive_rate_difference": 0.35607,
+          "false_positive_rate_ratio": null,
+          "equalized_odds_difference": 0.35607,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": true,
+          "undefined_rates": {
+            "CASH_IN": [
+              "true_positive_rate",
+              "precision"
+            ],
+            "DEBIT": [
+              "true_positive_rate",
+              "precision"
+            ],
+            "PAYMENT": [
+              "true_positive_rate",
+              "precision"
+            ]
+          },
+          "small_groups": [
+            "CASH_IN",
+            "DEBIT",
+            "PAYMENT"
+          ],
+          "groups": {
+            "CASH_IN": {
+              "count": 188305,
+              "positive_count": 0,
+              "negative_count": 188305,
+              "predicted_positive_count": 0,
+              "true_positive": 0,
+              "false_positive": 0,
+              "false_negative": 0,
+              "true_negative": 188305,
+              "selection_rate": 0.0,
+              "true_positive_rate": null,
+              "false_positive_rate": 0.0,
+              "precision": null
+            },
+            "CASH_OUT": {
+              "count": 225629,
+              "positive_count": 1374,
+              "negative_count": 224255,
+              "predicted_positive_count": 1352,
+              "true_positive": 1352,
+              "false_positive": 0,
+              "false_negative": 22,
+              "true_negative": 224255,
+              "selection_rate": 0.005992137535511836,
+              "true_positive_rate": 0.9839883551673945,
+              "false_positive_rate": 0.0,
+              "precision": 1.0
+            },
+            "DEBIT": {
+              "count": 5384,
+              "positive_count": 0,
+              "negative_count": 5384,
+              "predicted_positive_count": 0,
+              "true_positive": 0,
+              "false_positive": 0,
+              "false_negative": 0,
+              "true_negative": 5384,
+              "selection_rate": 0.0,
+              "true_positive_rate": null,
+              "false_positive_rate": 0.0,
+              "precision": null
+            },
+            "PAYMENT": {
+              "count": 277238,
+              "positive_count": 0,
+              "negative_count": 277238,
+              "predicted_positive_count": 0,
+              "true_positive": 0,
+              "false_positive": 0,
+              "false_negative": 0,
+              "true_negative": 277238,
+              "selection_rate": 0.0,
+              "true_positive_rate": null,
+              "false_positive_rate": 0.0,
+              "precision": null
+            },
+            "TRANSFER": {
+              "count": 103286,
+              "positive_count": 15295,
+              "negative_count": 87991,
+              "predicted_positive_count": 46570,
+              "true_positive": 15239,
+              "false_positive": 31331,
+              "false_negative": 56,
+              "true_negative": 56660,
+              "selection_rate": 0.450883953294735,
+              "true_positive_rate": 0.9963386727688787,
+              "false_positive_rate": 0.3560705072109648,
+              "precision": 0.3272278290745115
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960731,
+            "precision": 0.346208,
+            "recall": 0.995321,
+            "f1_score": 0.513725,
+            "false_positive_rate": 0.040005,
+            "alerts_per_10k_transactions": 599.14,
+            "false_alerts_per_10k_transactions": 391.71,
+            "confusion_matrix": {
+              "true_negative": 751842,
+              "false_positive": 31331,
+              "false_negative": 78,
+              "true_positive": 16591
+            }
+          }
+        },
+        "reweighing": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.45067,
+          "true_positive_rate_difference": 0.00405,
+          "false_positive_rate_difference": 0.35589,
+          "false_positive_rate_ratio": null,
+          "equalized_odds_difference": 0.35589,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": true,
+          "undefined_rates": {
+            "CASH_IN": [
+              "true_positive_rate",
+              "precision"
+            ],
+            "DEBIT": [
+              "true_positive_rate",
+              "precision"
+            ],
+            "PAYMENT": [
+              "true_positive_rate",
+              "precision"
+            ]
+          },
+          "small_groups": [
+            "CASH_IN",
+            "DEBIT",
+            "PAYMENT"
+          ],
+          "groups": {
+            "CASH_IN": {
+              "count": 188305,
+              "positive_count": 0,
+              "negative_count": 188305,
+              "predicted_positive_count": 0,
+              "true_positive": 0,
+              "false_positive": 0,
+              "false_negative": 0,
+              "true_negative": 188305,
+              "selection_rate": 0.0,
+              "true_positive_rate": null,
+              "false_positive_rate": 0.0,
+              "precision": null
+            },
+            "CASH_OUT": {
+              "count": 225629,
+              "positive_count": 1374,
+              "negative_count": 224255,
+              "predicted_positive_count": 1376,
+              "true_positive": 1374,
+              "false_positive": 2,
+              "false_negative": 0,
+              "true_negative": 224253,
+              "selection_rate": 0.006098506840875951,
+              "true_positive_rate": 1.0,
+              "false_positive_rate": 8.91841876435308e-06,
+              "precision": 0.998546511627907
+            },
+            "DEBIT": {
+              "count": 5384,
+              "positive_count": 0,
+              "negative_count": 5384,
+              "predicted_positive_count": 0,
+              "true_positive": 0,
+              "false_positive": 0,
+              "false_negative": 0,
+              "true_negative": 5384,
+              "selection_rate": 0.0,
+              "true_positive_rate": null,
+              "false_positive_rate": 0.0,
+              "precision": null
+            },
+            "PAYMENT": {
+              "count": 277238,
+              "positive_count": 0,
+              "negative_count": 277238,
+              "predicted_positive_count": 0,
+              "true_positive": 0,
+              "false_positive": 0,
+              "false_negative": 0,
+              "true_negative": 277238,
+              "selection_rate": 0.0,
+              "true_positive_rate": null,
+              "false_positive_rate": 0.0,
+              "precision": null
+            },
+            "TRANSFER": {
+              "count": 103286,
+              "positive_count": 15295,
+              "negative_count": 87991,
+              "predicted_positive_count": 46548,
+              "true_positive": 15233,
+              "false_positive": 31315,
+              "false_negative": 62,
+              "true_negative": 56676,
+              "selection_rate": 0.45067095250082295,
+              "true_positive_rate": 0.9959463877084015,
+              "false_positive_rate": 0.3558886704322033,
+              "precision": 0.327253587694423
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960769,
+            "precision": 0.346528,
+            "recall": 0.996281,
+            "f1_score": 0.514204,
+            "false_positive_rate": 0.039987,
+            "alerts_per_10k_transactions": 599.17,
+            "false_alerts_per_10k_transactions": 391.54,
+            "confusion_matrix": {
+              "true_negative": 751856,
+              "false_positive": 31317,
+              "false_negative": 62,
+              "true_positive": 16607
+            }
+          },
+          "threshold": 0.202703,
+          "weights": {
+            "formula": "w(g,y) = P(g)P(y)/P(g,y) on the train sample, normalised to mean 1; no clipping",
+            "min": 0.314972,
+            "max": 16.338056
+          }
+        },
+        "threshold_optimizer": {
+          "status": "unavailable",
+          "reason": "not applicable: group(s) CASH_IN, DEBIT, PAYMENT contain only one class in the threshold split (no fraud), so group-specific FPR/TPR thresholds cannot be estimated"
+        },
+        "note": "All three decisions are evaluated on the same test rows. Reweighing changes only training weights; ThresholdOptimizer uses group-specific randomised thresholds."
+      },
+      "simA_residence": {
+        "attribute_type": "simulated_demographic",
+        "baseline": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00125,
+          "true_positive_rate_difference": 0.00071,
+          "false_positive_rate_difference": 0.00053,
+          "false_positive_rate_ratio": 1.01347,
+          "equalized_odds_difference": 0.00071,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "rural": {
+              "count": 473217,
+              "positive_count": 10007,
+              "negative_count": 463210,
+              "predicted_positive_count": 28595,
+              "true_positive": 9963,
+              "false_positive": 18632,
+              "false_negative": 44,
+              "true_negative": 444578,
+              "selection_rate": 0.06042682321218384,
+              "true_positive_rate": 0.9956030778455082,
+              "false_positive_rate": 0.040223656656807924,
+              "precision": 0.34841755551669873
+            },
+            "urban": {
+              "count": 326625,
+              "positive_count": 6662,
+              "negative_count": 319963,
+              "predicted_positive_count": 19327,
+              "true_positive": 6628,
+              "false_positive": 12699,
+              "false_negative": 34,
+              "true_negative": 307264,
+              "selection_rate": 0.0591718331419824,
+              "true_positive_rate": 0.9948964274992494,
+              "false_positive_rate": 0.03968896403646672,
+              "precision": 0.3429399285972991
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960731,
+            "precision": 0.346208,
+            "recall": 0.995321,
+            "f1_score": 0.513725,
+            "false_positive_rate": 0.040005,
+            "alerts_per_10k_transactions": 599.14,
+            "false_alerts_per_10k_transactions": 391.71,
+            "confusion_matrix": {
+              "true_negative": 751842,
+              "false_positive": 31331,
+              "false_negative": 78,
+              "true_positive": 16591
+            }
+          }
+        },
+        "reweighing": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00124,
+          "true_positive_rate_difference": 0.0003,
+          "false_positive_rate_difference": 0.00053,
+          "false_positive_rate_ratio": 1.01331,
+          "equalized_odds_difference": 0.00053,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "rural": {
+              "count": 473217,
+              "positive_count": 10007,
+              "negative_count": 463210,
+              "predicted_positive_count": 28693,
+              "true_positive": 9998,
+              "false_positive": 18695,
+              "false_negative": 9,
+              "true_negative": 444515,
+              "selection_rate": 0.06063391636395142,
+              "true_positive_rate": 0.9991006295593085,
+              "false_positive_rate": 0.04035966408324518,
+              "precision": 0.3484473564981006
+            },
+            "urban": {
+              "count": 326625,
+              "positive_count": 6662,
+              "negative_count": 319963,
+              "predicted_positive_count": 19398,
+              "true_positive": 6654,
+              "false_positive": 12744,
+              "false_negative": 8,
+              "true_negative": 307219,
+              "selection_rate": 0.059389207807118254,
+              "true_positive_rate": 0.9987991594115881,
+              "false_positive_rate": 0.039829605298112594,
+              "precision": 0.3430250541292917
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960672,
+            "precision": 0.34626,
+            "recall": 0.99898,
+            "f1_score": 0.514268,
+            "false_positive_rate": 0.040143,
+            "alerts_per_10k_transactions": 601.26,
+            "false_alerts_per_10k_transactions": 393.07,
+            "confusion_matrix": {
+              "true_negative": 751734,
+              "false_positive": 31439,
+              "false_negative": 17,
+              "true_positive": 16652
+            }
+          },
+          "threshold": 0.185185,
+          "weights": {
+            "formula": "w(g,y) = P(g)P(y)/P(g,y) on the train sample, normalised to mean 1; no clipping",
+            "min": 0.992793,
+            "max": 1.010706
+          }
+        },
+        "threshold_optimizer": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00217,
+          "true_positive_rate_difference": 0.00095,
+          "false_positive_rate_difference": 0.00146,
+          "false_positive_rate_ratio": 1.03602,
+          "equalized_odds_difference": 0.00146,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "rural": {
+              "count": 473217,
+              "positive_count": 10007,
+              "negative_count": 463210,
+              "predicted_positive_count": 29453,
+              "true_positive": 10006,
+              "false_positive": 19447,
+              "false_negative": 1,
+              "true_negative": 443763,
+              "selection_rate": 0.06223994488786328,
+              "true_positive_rate": 0.9999000699510343,
+              "false_positive_rate": 0.041983117808337474,
+              "precision": 0.3397277017621295
+            },
+            "urban": {
+              "count": 326625,
+              "positive_count": 6662,
+              "negative_count": 319963,
+              "predicted_positive_count": 19621,
+              "true_positive": 6655,
+              "false_positive": 12966,
+              "false_negative": 7,
+              "true_negative": 306997,
+              "selection_rate": 0.06007194795254497,
+              "true_positive_rate": 0.9989492644851395,
+              "false_positive_rate": 0.04052343552223226,
+              "precision": 0.33917741195657714
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.959466,
+            "precision": 0.339508,
+            "recall": 0.99952,
+            "f1_score": 0.506852,
+            "false_positive_rate": 0.041387,
+            "alerts_per_10k_transactions": 613.55,
+            "false_alerts_per_10k_transactions": 405.24,
+            "confusion_matrix": {
+              "true_negative": 750760,
+              "false_positive": 32413,
+              "false_negative": 8,
+              "true_positive": 16661
+            }
+          },
+          "status": "available",
+          "settings": "Fairlearn ThresholdOptimizer, constraints=false_positive_rate_parity, objective=balanced_accuracy_score, fitted on the threshold split, randomised predictions with random_state=42; needs the group value at prediction time, so it is offline only"
+        },
+        "note": "All three decisions are evaluated on the same test rows. Reweighing changes only training weights; ThresholdOptimizer uses group-specific randomised thresholds."
+      },
+      "simB_residence": {
+        "attribute_type": "simulated_demographic",
+        "baseline": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00226,
+          "true_positive_rate_difference": 0.00191,
+          "false_positive_rate_difference": 0.00042,
+          "false_positive_rate_ratio": 1.0106,
+          "equalized_odds_difference": 0.00191,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "rural": {
+              "count": 470658,
+              "positive_count": 9442,
+              "negative_count": 461216,
+              "predicted_positive_count": 27761,
+              "true_positive": 9390,
+              "false_positive": 18371,
+              "false_negative": 52,
+              "true_negative": 442845,
+              "selection_rate": 0.05898338071380918,
+              "true_positive_rate": 0.9944926922262233,
+              "false_positive_rate": 0.03983166238812184,
+              "precision": 0.33824429955693236
+            },
+            "urban": {
+              "count": 329184,
+              "positive_count": 7227,
+              "negative_count": 321957,
+              "predicted_positive_count": 20161,
+              "true_positive": 7201,
+              "false_positive": 12960,
+              "false_negative": 26,
+              "true_negative": 308997,
+              "selection_rate": 0.06124538252162924,
+              "true_positive_rate": 0.9964023799640238,
+              "false_positive_rate": 0.04025382271545579,
+              "precision": 0.3571747433163038
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960731,
+            "precision": 0.346208,
+            "recall": 0.995321,
+            "f1_score": 0.513725,
+            "false_positive_rate": 0.040005,
+            "alerts_per_10k_transactions": 599.14,
+            "false_alerts_per_10k_transactions": 391.71,
+            "confusion_matrix": {
+              "true_negative": 751842,
+              "false_positive": 31331,
+              "false_negative": 78,
+              "true_positive": 16591
+            }
+          }
+        },
+        "reweighing": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.0022,
+          "true_positive_rate_difference": 0.00037,
+          "false_positive_rate_difference": 0.0004,
+          "false_positive_rate_ratio": 1.00995,
+          "equalized_odds_difference": 0.0004,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "rural": {
+              "count": 470658,
+              "positive_count": 9442,
+              "negative_count": 461216,
+              "predicted_positive_count": 27876,
+              "true_positive": 9435,
+              "false_positive": 18441,
+              "false_negative": 7,
+              "true_negative": 442775,
+              "selection_rate": 0.05922771949058552,
+              "true_positive_rate": 0.9992586316458377,
+              "false_positive_rate": 0.03998343509331853,
+              "precision": 0.3384631941455015
+            },
+            "urban": {
+              "count": 329184,
+              "positive_count": 7227,
+              "negative_count": 321957,
+              "predicted_positive_count": 20220,
+              "true_positive": 7219,
+              "false_positive": 13001,
+              "false_negative": 8,
+              "true_negative": 308956,
+              "selection_rate": 0.06142461358996792,
+              "true_positive_rate": 0.9988930399889304,
+              "false_positive_rate": 0.04038116891386117,
+              "precision": 0.3570227497527201
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960671,
+            "precision": 0.346266,
+            "recall": 0.9991,
+            "f1_score": 0.51429,
+            "false_positive_rate": 0.040147,
+            "alerts_per_10k_transactions": 601.32,
+            "false_alerts_per_10k_transactions": 393.1,
+            "confusion_matrix": {
+              "true_negative": 751731,
+              "false_positive": 31442,
+              "false_negative": 15,
+              "true_positive": 16654
+            }
+          },
+          "threshold": 0.217391,
+          "weights": {
+            "formula": "w(g,y) = P(g)P(y)/P(g,y) on the train sample, normalised to mean 1; no clipping",
+            "min": 0.980739,
+            "max": 1.013915
+          }
+        },
+        "threshold_optimizer": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00118,
+          "true_positive_rate_difference": 0.001,
+          "false_positive_rate_difference": 0.00062,
+          "false_positive_rate_ratio": 1.01524,
+          "equalized_odds_difference": 0.001,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "rural": {
+              "count": 470658,
+              "positive_count": 9442,
+              "negative_count": 461216,
+              "predicted_positive_count": 28643,
+              "true_positive": 9441,
+              "false_positive": 19202,
+              "false_negative": 1,
+              "true_negative": 442014,
+              "selection_rate": 0.06085735289743296,
+              "true_positive_rate": 0.9998940902351197,
+              "false_positive_rate": 0.041633421216956915,
+              "precision": 0.3296093286317774
+            },
+            "urban": {
+              "count": 329184,
+              "positive_count": 7227,
+              "negative_count": 321957,
+              "predicted_positive_count": 20422,
+              "true_positive": 7219,
+              "false_positive": 13203,
+              "false_negative": 8,
+              "true_negative": 308754,
+              "selection_rate": 0.06203825216292408,
+              "true_positive_rate": 0.9988930399889304,
+              "false_positive_rate": 0.041008581891370584,
+              "precision": 0.35349133287630985
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.959474,
+            "precision": 0.33955,
+            "recall": 0.99946,
+            "f1_score": 0.506891,
+            "false_positive_rate": 0.041377,
+            "alerts_per_10k_transactions": 613.43,
+            "false_alerts_per_10k_transactions": 405.14,
+            "confusion_matrix": {
+              "true_negative": 750768,
+              "false_positive": 32405,
+              "false_negative": 9,
+              "true_positive": 16660
+            }
+          },
+          "status": "available",
+          "settings": "Fairlearn ThresholdOptimizer, constraints=false_positive_rate_parity, objective=balanced_accuracy_score, fitted on the threshold split, randomised predictions with random_state=42; needs the group value at prediction time, so it is offline only"
+        },
+        "note": "All three decisions are evaluated on the same test rows. Reweighing changes only training weights; ThresholdOptimizer uses group-specific randomised thresholds."
+      },
+      "simB_income_band": {
+        "attribute_type": "simulated_demographic",
+        "baseline": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00722,
+          "true_positive_rate_difference": 0.00362,
+          "false_positive_rate_difference": 0.0006,
+          "false_positive_rate_ratio": 1.01507,
+          "equalized_odds_difference": 0.00362,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "high": {
+              "count": 267775,
+              "positive_count": 6734,
+              "negative_count": 261041,
+              "predicted_positive_count": 17226,
+              "true_positive": 6714,
+              "false_positive": 10512,
+              "false_negative": 20,
+              "true_negative": 250529,
+              "selection_rate": 0.06433012790589114,
+              "true_positive_rate": 0.9970299970299971,
+              "false_positive_rate": 0.04026953620312518,
+              "precision": 0.3897596656217346
+            },
+            "low": {
+              "count": 259232,
+              "positive_count": 4621,
+              "negative_count": 254611,
+              "predicted_positive_count": 14804,
+              "true_positive": 4598,
+              "false_positive": 10206,
+              "false_negative": 23,
+              "true_negative": 244405,
+              "selection_rate": 0.05710714726576966,
+              "true_positive_rate": 0.9950227223544688,
+              "false_positive_rate": 0.040084678195364695,
+              "precision": 0.310591731964334
+            },
+            "middle": {
+              "count": 272835,
+              "positive_count": 5314,
+              "negative_count": 267521,
+              "predicted_positive_count": 15892,
+              "true_positive": 5279,
+              "false_positive": 10613,
+              "false_negative": 35,
+              "true_negative": 256908,
+              "selection_rate": 0.058247658841424306,
+              "true_positive_rate": 0.993413624388408,
+              "false_positive_rate": 0.039671651945080946,
+              "precision": 0.33217971306317645
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960731,
+            "precision": 0.346208,
+            "recall": 0.995321,
+            "f1_score": 0.513725,
+            "false_positive_rate": 0.040005,
+            "alerts_per_10k_transactions": 599.14,
+            "false_alerts_per_10k_transactions": 391.71,
+            "confusion_matrix": {
+              "true_negative": 751842,
+              "false_positive": 31331,
+              "false_negative": 78,
+              "true_positive": 16591
+            }
+          }
+        },
+        "reweighing": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00725,
+          "true_positive_rate_difference": 0.00075,
+          "false_positive_rate_difference": 0.00059,
+          "false_positive_rate_ratio": 1.01492,
+          "equalized_odds_difference": 0.00075,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "high": {
+              "count": 267775,
+              "positive_count": 6734,
+              "negative_count": 261041,
+              "predicted_positive_count": 17292,
+              "true_positive": 6733,
+              "false_positive": 10559,
+              "false_negative": 1,
+              "true_negative": 250482,
+              "selection_rate": 0.06457660349173747,
+              "true_positive_rate": 0.9998514998514999,
+              "false_positive_rate": 0.040449584548021195,
+              "precision": 0.3893708073097386
+            },
+            "low": {
+              "count": 259232,
+              "positive_count": 4621,
+              "negative_count": 254611,
+              "predicted_positive_count": 14861,
+              "true_positive": 4621,
+              "false_positive": 10240,
+              "false_negative": 0,
+              "true_negative": 244371,
+              "selection_rate": 0.05732702752746575,
+              "true_positive_rate": 1.0,
+              "false_positive_rate": 0.04021821523814761,
+              "precision": 0.3109481192382747
+            },
+            "middle": {
+              "count": 272835,
+              "positive_count": 5314,
+              "negative_count": 267521,
+              "predicted_positive_count": 15972,
+              "true_positive": 5310,
+              "false_positive": 10662,
+              "false_negative": 4,
+              "true_negative": 256859,
+              "selection_rate": 0.058540876353840234,
+              "true_positive_rate": 0.9992472713586752,
+              "false_positive_rate": 0.03985481513600801,
+              "precision": 0.3324567993989482
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.96066,
+            "precision": 0.346265,
+            "recall": 0.9997,
+            "f1_score": 0.514369,
+            "false_positive_rate": 0.040171,
+            "alerts_per_10k_transactions": 601.68,
+            "false_alerts_per_10k_transactions": 393.34,
+            "confusion_matrix": {
+              "true_negative": 751712,
+              "false_positive": 31461,
+              "false_negative": 5,
+              "true_positive": 16664
+            }
+          },
+          "threshold": 0.222222,
+          "weights": {
+            "formula": "w(g,y) = P(g)P(y)/P(g,y) on the train sample, normalised to mean 1; no clipping",
+            "min": 0.933876,
+            "max": 1.059069
+          }
+        },
+        "threshold_optimizer": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00789,
+          "true_positive_rate_difference": 0.00134,
+          "false_positive_rate_difference": 0.0061,
+          "false_positive_rate_ratio": 1.15118,
+          "equalized_odds_difference": 0.0061,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "high": {
+              "count": 267775,
+              "positive_count": 6734,
+              "negative_count": 261041,
+              "predicted_positive_count": 17919,
+              "true_positive": 6725,
+              "false_positive": 11194,
+              "false_negative": 9,
+              "true_negative": 249847,
+              "selection_rate": 0.06691812155727757,
+              "true_positive_rate": 0.9986634986634987,
+              "false_positive_rate": 0.042882152612041785,
+              "precision": 0.37529996093532003
+            },
+            "low": {
+              "count": 259232,
+              "positive_count": 4621,
+              "negative_count": 254611,
+              "predicted_positive_count": 16445,
+              "true_positive": 4621,
+              "false_positive": 11824,
+              "false_negative": 0,
+              "true_negative": 242787,
+              "selection_rate": 0.06343738427354648,
+              "true_positive_rate": 1.0,
+              "false_positive_rate": 0.04643947040779856,
+              "precision": 0.2809972636059593
+            },
+            "middle": {
+              "count": 272835,
+              "positive_count": 5314,
+              "negative_count": 267521,
+              "predicted_positive_count": 16105,
+              "true_positive": 5313,
+              "false_positive": 10792,
+              "false_negative": 1,
+              "true_negative": 256729,
+              "selection_rate": 0.05902835046823172,
+              "true_positive_rate": 0.9998118178396688,
+              "false_positive_rate": 0.040340758295610436,
+              "precision": 0.3298975473455449
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.957717,
+            "precision": 0.330084,
+            "recall": 0.9994,
+            "f1_score": 0.496261,
+            "false_positive_rate": 0.043171,
+            "alerts_per_10k_transactions": 630.99,
+            "false_alerts_per_10k_transactions": 422.71,
+            "confusion_matrix": {
+              "true_negative": 749363,
+              "false_positive": 33810,
+              "false_negative": 10,
+              "true_positive": 16659
+            }
+          },
+          "status": "available",
+          "settings": "Fairlearn ThresholdOptimizer, constraints=false_positive_rate_parity, objective=balanced_accuracy_score, fitted on the threshold split, randomised predictions with random_state=42; needs the group value at prediction time, so it is offline only"
+        },
+        "note": "All three decisions are evaluated on the same test rows. Reweighing changes only training weights; ThresholdOptimizer uses group-specific randomised thresholds."
+      },
+      "simB_sex": {
+        "attribute_type": "simulated_demographic",
+        "baseline": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00253,
+          "true_positive_rate_difference": 0.00182,
+          "false_positive_rate_difference": 0.00184,
+          "false_positive_rate_ratio": 1.04719,
+          "equalized_odds_difference": 0.00184,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "female": {
+              "count": 403324,
+              "positive_count": 8247,
+              "negative_count": 395077,
+              "predicted_positive_count": 23660,
+              "true_positive": 8216,
+              "false_positive": 15444,
+              "false_negative": 31,
+              "true_negative": 379633,
+              "selection_rate": 0.05866251450446787,
+              "true_positive_rate": 0.9962410573541894,
+              "false_positive_rate": 0.03909111388412892,
+              "precision": 0.34725274725274724
+            },
+            "male": {
+              "count": 396518,
+              "positive_count": 8422,
+              "negative_count": 388096,
+              "predicted_positive_count": 24262,
+              "true_positive": 8375,
+              "false_positive": 15887,
+              "false_negative": 47,
+              "true_negative": 372209,
+              "selection_rate": 0.06118763839220414,
+              "true_positive_rate": 0.9944193778199952,
+              "false_positive_rate": 0.04093574785620053,
+              "precision": 0.3451900090676778
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960731,
+            "precision": 0.346208,
+            "recall": 0.995321,
+            "f1_score": 0.513725,
+            "false_positive_rate": 0.040005,
+            "alerts_per_10k_transactions": 599.14,
+            "false_alerts_per_10k_transactions": 391.71,
+            "confusion_matrix": {
+              "true_negative": 751842,
+              "false_positive": 31331,
+              "false_negative": 78,
+              "true_positive": 16591
+            }
+          }
+        },
+        "reweighing": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00256,
+          "true_positive_rate_difference": 0.00083,
+          "false_positive_rate_difference": 0.00185,
+          "false_positive_rate_ratio": 1.0472,
+          "equalized_odds_difference": 0.00185,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "female": {
+              "count": 403324,
+              "positive_count": 8247,
+              "negative_count": 395077,
+              "predicted_positive_count": 23751,
+              "true_positive": 8245,
+              "false_positive": 15506,
+              "false_negative": 2,
+              "true_negative": 379571,
+              "selection_rate": 0.058888139560254286,
+              "true_positive_rate": 0.9997574875712381,
+              "false_positive_rate": 0.039248045317748184,
+              "precision": 0.3471432781777609
+            },
+            "male": {
+              "count": 396518,
+              "positive_count": 8422,
+              "negative_count": 388096,
+              "predicted_positive_count": 24364,
+              "true_positive": 8413,
+              "false_positive": 15951,
+              "false_negative": 9,
+              "true_negative": 372145,
+              "selection_rate": 0.06144487766003057,
+              "true_positive_rate": 0.9989313702208501,
+              "false_positive_rate": 0.04110065550791557,
+              "precision": 0.34530454769331803
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.960657,
+            "precision": 0.346212,
+            "recall": 0.99934,
+            "f1_score": 0.514263,
+            "false_positive_rate": 0.040166,
+            "alerts_per_10k_transactions": 601.56,
+            "false_alerts_per_10k_transactions": 393.29,
+            "confusion_matrix": {
+              "true_negative": 751716,
+              "false_positive": 31457,
+              "false_negative": 11,
+              "true_positive": 16658
+            }
+          },
+          "threshold": 0.212121,
+          "weights": {
+            "formula": "w(g,y) = P(g)P(y)/P(g,y) on the train sample, normalised to mean 1; no clipping",
+            "min": 0.993707,
+            "max": 1.006227
+          }
+        },
+        "threshold_optimizer": {
+          "primary_metric": "false_positive_rate_difference",
+          "selection_rate_difference": 0.00013,
+          "true_positive_rate_difference": 0.00012,
+          "false_positive_rate_difference": 0.00064,
+          "false_positive_rate_ratio": 1.01528,
+          "equalized_odds_difference": 0.00064,
+          "descriptive_review_cutoff": 0.1,
+          "gap_exceeds_descriptive_threshold": false,
+          "undefined_rates": {},
+          "small_groups": [],
+          "groups": {
+            "female": {
+              "count": 403324,
+              "positive_count": 8247,
+              "negative_count": 395077,
+              "predicted_positive_count": 25069,
+              "true_positive": 8247,
+              "false_positive": 16822,
+              "false_negative": 0,
+              "true_negative": 378255,
+              "selection_rate": 0.062155983774831156,
+              "true_positive_rate": 1.0,
+              "false_positive_rate": 0.04257904155392493,
+              "precision": 0.3289720371773904
+            },
+            "male": {
+              "count": 396518,
+              "positive_count": 8422,
+              "negative_count": 388096,
+              "predicted_positive_count": 24697,
+              "true_positive": 8421,
+              "false_positive": 16276,
+              "false_negative": 1,
+              "true_negative": 371820,
+              "selection_rate": 0.062284688210875676,
+              "true_positive_rate": 0.9998812633578722,
+              "false_positive_rate": 0.041938077176781004,
+              "precision": 0.340972587763696
+            }
+          },
+          "performance": {
+            "rows": 799842,
+            "fraud": 16669,
+            "accuracy": 0.958618,
+            "precision": 0.334927,
+            "recall": 0.99994,
+            "f1_score": 0.501784,
+            "false_positive_rate": 0.042261,
+            "alerts_per_10k_transactions": 622.2,
+            "false_alerts_per_10k_transactions": 413.81,
+            "confusion_matrix": {
+              "true_negative": 750075,
+              "false_positive": 33098,
+              "false_negative": 1,
+              "true_positive": 16668
+            }
+          },
+          "status": "available",
+          "settings": "Fairlearn ThresholdOptimizer, constraints=false_positive_rate_parity, objective=balanced_accuracy_score, fitted on the threshold split, randomised predictions with random_state=42; needs the group value at prediction time, so it is offline only"
+        },
+        "note": "All three decisions are evaluated on the same test rows. Reweighing changes only training weights; ThresholdOptimizer uses group-specific randomised thresholds."
+      }
+    }
+  },
+  "uncertainty_intervals": {
+    "status": "available",
+    "replicates": 200,
+    "blocks": 382,
+    "method": "Percentile bootstrap over whole (source, step) blocks of the test split.",
+    "metrics": {
+      "average_precision": {
+        "lower_95": 0.435618,
+        "upper_95": 0.565427,
+        "valid_replicates": 200
+      },
+      "precision": {
+        "lower_95": 0.333037,
+        "upper_95": 0.373509,
+        "valid_replicates": 200
+      },
+      "recall": {
+        "lower_95": 0.99333,
+        "upper_95": 0.996582,
+        "valid_replicates": 200
+      },
+      "f1_score": {
+        "lower_95": 0.499203,
+        "upper_95": 0.543065,
+        "valid_replicates": 200
+      },
+      "false_positive_rate": {
+        "lower_95": 0.025926,
+        "upper_95": 0.058763,
+        "valid_replicates": 200
+      }
+    },
+    "group_gaps": {
+      "txn_type": {
+        "false_positive_rate_difference": {
+          "lower_95": 0.250964,
+          "upper_95": 0.470167,
+          "valid_replicates": 200
+        },
+        "true_positive_rate_difference": {
+          "lower_95": 0.005456,
+          "upper_95": 0.020191,
+          "valid_replicates": 200
+        },
+        "selection_rate_difference": {
+          "lower_95": 0.335072,
+          "upper_95": 0.566234,
+          "valid_replicates": 200
+        }
+      },
+      "amount_band": {
+        "false_positive_rate_difference": {
+          "lower_95": 0.086934,
+          "upper_95": 0.21085,
+          "valid_replicates": 200
+        },
+        "true_positive_rate_difference": {
+          "lower_95": 0.163084,
+          "upper_95": 0.376505,
+          "valid_replicates": 200
+        },
+        "selection_rate_difference": {
+          "lower_95": 0.122349,
+          "upper_95": 0.280684,
+          "valid_replicates": 200
+        }
+      },
+      "simA_residence": {
+        "false_positive_rate_difference": {
+          "lower_95": 2e-05,
+          "upper_95": 0.001281,
+          "valid_replicates": 200
+        },
+        "true_positive_rate_difference": {
+          "lower_95": 2e-05,
+          "upper_95": 0.003073,
+          "valid_replicates": 200
+        },
+        "selection_rate_difference": {
+          "lower_95": 0.00018,
+          "upper_95": 0.00234,
+          "valid_replicates": 200
+        }
+      },
+      "simB_residence": {
+        "false_positive_rate_difference": {
+          "lower_95": 2e-05,
+          "upper_95": 0.001252,
+          "valid_replicates": 200
+        },
+        "true_positive_rate_difference": {
+          "lower_95": 0.000189,
+          "upper_95": 0.003953,
+          "valid_replicates": 200
+        },
+        "selection_rate_difference": {
+          "lower_95": 0.001388,
+          "upper_95": 0.003411,
+          "valid_replicates": 200
+        }
+      },
+      "simB_income_band": {
+        "false_positive_rate_difference": {
+          "lower_95": 0.00015,
+          "upper_95": 0.002161,
+          "valid_replicates": 200
+        },
+        "true_positive_rate_difference": {
+          "lower_95": 0.002042,
+          "upper_95": 0.00592,
+          "valid_replicates": 200
+        },
+        "selection_rate_difference": {
+          "lower_95": 0.00573,
+          "upper_95": 0.009156,
+          "valid_replicates": 200
+        }
+      },
+      "simB_sex": {
+        "false_positive_rate_difference": {
+          "lower_95": 0.000776,
+          "upper_95": 0.003371,
+          "valid_replicates": 200
+        },
+        "true_positive_rate_difference": {
+          "lower_95": 0.00016,
+          "upper_95": 0.004146,
+          "valid_replicates": 200
+        },
+        "selection_rate_difference": {
+          "lower_95": 0.00136,
+          "upper_95": 0.004034,
+          "valid_replicates": 200
+        }
+      }
+    },
+    "limitations": "Blocks preserve within-step dependence but not repeated-account dependence across steps. Many attributes are compared, so intervals are descriptive; no multiplicity correction is applied."
+  },
+  "shap_report": [
+    {
+      "feature": "Transaction type",
+      "feature_key": "txn_type",
+      "importance": 0.143947,
+      "impact": "High"
+    },
+    {
+      "feature": "Simulator source",
+      "feature_key": "source",
+      "importance": 0.113914,
+      "impact": "High"
+    },
+    {
+      "feature": "Sender balance discrepancy",
+      "feature_key": "sender_balance_error",
+      "importance": 0.065002,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Sender balance change",
+      "feature_key": "sender_balance_change",
+      "importance": 0.058142,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Counterparty type",
+      "feature_key": "counterparty_type",
+      "importance": 0.037413,
+      "impact": "Low"
+    },
+    {
+      "feature": "Recipient balance change",
+      "feature_key": "recipient_balance_change",
+      "importance": 0.036313,
+      "impact": "Low"
+    },
+    {
+      "feature": "Sender balance after",
+      "feature_key": "sender_balance_after",
+      "importance": 0.024778,
+      "impact": "Low"
+    },
+    {
+      "feature": "Amount relative to sender balance",
+      "feature_key": "amount_to_sender_balance",
+      "importance": 0.021131,
+      "impact": "Low"
+    },
+    {
+      "feature": "Transaction amount",
+      "feature_key": "amount",
+      "importance": 0.020549,
+      "impact": "Low"
+    },
+    {
+      "feature": "Recipient balance after",
+      "feature_key": "recipient_balance_after",
+      "importance": 0.011099,
+      "impact": "Low"
+    }
+  ],
+  "shap_report_pre_authorisation": [
+    {
+      "feature": "Sender balance before",
+      "feature_key": "sender_balance_before",
+      "importance": 0.416709,
+      "impact": "High"
+    },
+    {
+      "feature": "Transaction type",
+      "feature_key": "txn_type",
+      "importance": 0.3383,
+      "impact": "High"
+    },
+    {
+      "feature": "Amount relative to sender balance",
+      "feature_key": "amount_to_sender_balance",
+      "importance": 0.260701,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Simulator source",
+      "feature_key": "source",
+      "importance": 0.137613,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Hour of day",
+      "feature_key": "hour_of_day",
+      "importance": 0.108931,
+      "impact": "Low"
+    },
+    {
+      "feature": "Transaction amount",
+      "feature_key": "amount",
+      "importance": 0.079006,
+      "impact": "Low"
+    },
+    {
+      "feature": "Counterparty type",
+      "feature_key": "counterparty_type",
+      "importance": 0.057126,
+      "impact": "Low"
+    }
+  ],
+  "explanation_evaluation": {
+    "status": "computed",
+    "sample": "500 test rows, stratified 50% fraud / 50% legitimate",
+    "methods": {
+      "model": "path-dependent TreeSHAP (random forest output is a probability)"
+    },
+    "background_rows": 100,
+    "additivity": {
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "check": "expected value + sum(SHAP) vs uncalibrated model score"
+    },
+    "stability": {
+      "rows": 100,
+      "perturbations_per_row": 5,
+      "perturbation": "numeric inputs multiplied by (1 + N(0, 0.01))",
+      "mean_spearman_rank_correlation": 0.963288,
+      "mean_top3_jaccard": 0.8914
+    },
+    "deletion": {
+      "rows": 200,
+      "replacement": "train-sample median (numeric) / mode (categorical)",
+      "top_1": {
+        "mean_score_drop_shap_ranked": 0.057523,
+        "mean_score_drop_random": 0.137811
+      },
+      "top_3": {
+        "mean_score_drop_shap_ranked": 0.835279,
+        "mean_score_drop_random": 0.332624
+      },
+      "reading": "A larger drop for SHAP-ranked than random features indicates the attributions identify features the model actually relies on (faithfulness)."
+    },
+    "human_evaluation": "Not conducted. No participant data exist; usefulness and clarity for staff are untested."
+  },
+  "account_overlap": {
+    "test_rows_with_sender_seen_before": 174623,
+    "test_row_share_with_sender_seen_before": 0.218322,
+    "by_source": {
+      "paysim": {
+        "unique_sender_accounts": 6353307,
+        "test_senders_also_seen_earlier": 2239,
+        "test_unique_senders": 918421
+      },
+      "momtsim": {
+        "unique_sender_accounts": 13462,
+        "test_senders_also_seen_earlier": 9933,
+        "test_unique_senders": 9962
+      }
+    }
+  },
+  "dataset_stats": {
+    "total_transactions": 2097762,
+    "fraud_count": 138104,
+    "legitimate_count": 1959658
+  },
+  "model_metadata": {
+    "schema_name": "pooled",
+    "version": 1,
+    "model_name": "random_forest",
+    "threshold": 0.2805882089031327,
+    "feature_set": "post_transaction",
+    "feature_columns": [
+      "amount",
+      "hour_of_day",
+      "sender_balance_before",
+      "amount_to_sender_balance",
+      "sender_balance_after",
+      "recipient_balance_before",
+      "recipient_balance_after",
+      "sender_balance_change",
+      "recipient_balance_change",
+      "sender_balance_error",
+      "recipient_balance_error",
+      "source",
+      "txn_type",
+      "counterparty_type"
+    ],
+    "variants": {
+      "baseline": {
+        "model_name": "random_forest",
+        "mitigation": "none",
+        "threshold": 0.2805882089031327,
+        "feature_set": "post_transaction"
+      },
+      "reweighted": {
+        "model_name": "random_forest",
+        "mitigation": "reweighing:simB_residence",
+        "threshold": 0.21739130434782608,
+        "feature_set": "post_transaction"
+      }
+    },
+    "default_variant": "baseline",
+    "decision_policy": "Default live decisions use the unmitigated baseline. The reweighted variant can be selected per request; it was trained with Kamiran-Calders weights on simB_residence (a SIMULATED attribute) and needs no group input at prediction time.",
+    "calibration": "isotonic regression fitted on the validation split",
+    "threshold_policy": "F1-maximising threshold on calibrated scores of the threshold split; lowest threshold on ties; model not refitted afterwards",
+    "demographic_inputs": []
+  },
+  "software_versions": {
+    "python": "3.13.16",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "lightgbm": "4.7.0",
+    "shap": "0.53.0",
+    "fairlearn": "0.14.0",
+    "scipy": "1.18.1"
+  },
+  "dataset_manifest_git": {
+    "commit": null,
+    "uncommitted_changes": false
+  },
+  "research_limitations": [
+    "Both sources are synthetic simulators; results do not establish performance for Sierra Leonean operators or customers.",
+    "Demographic attributes are SIMULATED (scenario A independent, scenario B behaviour-linked by assumption); they are not real people's data.",
+    "The two simulators have very different fraud rates and fraud patterns; pooled figures are always shown with per-source figures.",
+    "The primary model uses post-transaction balances, so it supports post-event review, not pre-authorisation blocking.",
+    "The F1-selected threshold is a research choice, not an operator-approved cost or workload policy.",
+    "SHAP values describe contributions to the model score, not causes or proof of fraud; staff usefulness is untested.",
+    "Calibrated probabilities are calibrated to these simulated base rates only.",
+    "Bootstrap intervals resample time blocks, not account clusters; many comparisons are reported without correction."
+  ]
+}

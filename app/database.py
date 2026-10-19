@@ -4,7 +4,7 @@ PostgreSQL (Supabase) persistence for prediction history.
 Uses a small connection pool since each request would otherwise pay a fresh
 TCP+TLS handshake to the remote Supabase instance. The schema is
 intentionally generic (a JSONB input_data column) because the app supports
-multiple dataset schemas (mobile_money, paysim, ...) whose raw transaction
+separate dataset schemas (PaySim and MoMTSim) whose raw transaction
 fields differ.
 
 All functions raise DatabaseUnavailableError if DATABASE_URL isn't
@@ -51,6 +51,14 @@ def get_connection():
         yield conn
     except psycopg2.OperationalError as exc:
         raise DatabaseUnavailableError(f"Database connection error: {exc}") from exc
+    except psycopg2.Error as exc:
+        # e.g. a schema mismatch: undo the failed transaction so the pooled
+        # connection stays usable, and let callers degrade gracefully.
+        try:
+            conn.rollback()
+        except psycopg2.Error:
+            pass
+        raise DatabaseUnavailableError(f"Database error: {exc}") from exc
     finally:
         pool.putconn(conn)
 
@@ -76,6 +84,9 @@ def init_db() -> None:
                 )
                 """
             )
+            # Every retained prediction records which model/version/threshold produced it.
+            for column, kind in (("model_version", "INTEGER"), ("model_variant", "TEXT"), ("decision_threshold", "DOUBLE PRECISION")):
+                cur.execute(f"ALTER TABLE predictions ADD COLUMN IF NOT EXISTS {column} {kind}")
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS users (
@@ -140,8 +151,9 @@ def save_prediction(record: dict) -> None:
             cur.execute(
                 """
                 INSERT INTO predictions
-                    (schema_name, reference_id, amount, input_data, prediction, confidence, fraud_probability)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    (schema_name, reference_id, amount, input_data, prediction, confidence, fraud_probability,
+                     model_version, model_variant, decision_threshold)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     record["schema_name"],
@@ -151,6 +163,9 @@ def save_prediction(record: dict) -> None:
                     record["prediction"],
                     record["confidence"],
                     record["fraud_probability"],
+                    record.get("model_version"),
+                    record.get("model_variant"),
+                    record.get("decision_threshold"),
                 ),
             )
         conn.commit()
@@ -171,6 +186,9 @@ def save_predictions_bulk(records: list[dict]) -> None:
             r["prediction"],
             r["confidence"],
             r["fraud_probability"],
+            r.get("model_version"),
+            r.get("model_variant"),
+            r.get("decision_threshold"),
         )
         for r in records
     ]
@@ -180,7 +198,8 @@ def save_predictions_bulk(records: list[dict]) -> None:
                 cur,
                 """
                 INSERT INTO predictions
-                    (schema_name, reference_id, amount, input_data, prediction, confidence, fraud_probability)
+                    (schema_name, reference_id, amount, input_data, prediction, confidence, fraud_probability,
+                     model_version, model_variant, decision_threshold)
                 VALUES %s
                 """,
                 values,
@@ -200,7 +219,7 @@ def get_prediction_stats() -> dict:
         with conn.cursor() as cur:
             cur.execute("SELECT COUNT(*) FROM predictions")
             total = cur.fetchone()[0]
-            cur.execute("SELECT COUNT(*) FROM predictions WHERE prediction = 'Fraud'")
+            cur.execute("SELECT COUNT(*) FROM predictions WHERE prediction IN ('FRAUD', 'Fraud', 'Flag for review')")
             fraud = cur.fetchone()[0]
     return {
         "total_predictions": total,

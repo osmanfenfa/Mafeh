@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Prediction Result &mdash; {{ app_name }}{% endblock %}
+{% block page_heading %}Prediction result{% endblock %}
+
+{% block content %}
+{% set is_fraud = prediction.prediction == 'FRAUD' %}
+{% set exp = prediction.explanation %}
+<section class="card">
+  <div class="verdict {{ 'verdict-fraud' if is_fraud else 'verdict-legit' }}">
+    <div class="verdict-label">{{ prediction.prediction }}</div>
+    <div class="verdict-risk">Fraud risk: <strong>{{ "%.1f"|format(prediction.risk_percent) }}%</strong></div>
+    <div class="risk-meter" role="img" aria-label="Fraud risk {{ prediction.risk_percent }} percent">
+      <div class="risk-meter-fill" style="width: {{ [prediction.risk_percent, 100]|min }}%;"></div>
+      <div class="risk-meter-cut" style="left: {{ prediction.threshold_percent }}%;" title="FRAUD from {{ prediction.threshold_percent }}%"></div>
+    </div>
+    <div class="risk-scale"><span>0%</span><span>FRAUD from {{ "%.1f"|format(prediction.threshold_percent) }}%</span><span>100%</span></div>
+  </div>
+  <p class="form-hint">{% if is_fraud %}FRAUD means this transaction's risk is at or above the review level. Check the transaction with the customer before blocking or reversing it.{% else %}LEGITIMATE means this transaction's risk is below the review level.{% endif %}</p>
+  {% if prediction.saved is defined and not prediction.saved %}<p class="notice notice-warning">This result was not saved to the prediction history.</p>{% endif %}
+
+  {% if exp %}
+  <h2>Why this transaction is {{ prediction.prediction }}</h2>
+  {% for line in exp.summary %}<p class="explain-summary">{{ line }}</p>{% endfor %}
+
+  <h3>How each detail of this transaction changed the risk</h3>
+  <p class="field-help">Starting risk {{ "%.1f"|format(exp.starting_risk_percent) }}%. Red bars raised the risk; green bars lowered it. Values are in percentage points of fraud risk.</p>
+  <ol class="factor-list">
+    {% for f in exp.factors %}
+    <li class="factor factor-{{ f.direction }}">
+      <div class="factor-head">
+        <span class="factor-field">{{ f.field }}</span>
+        <span class="factor-value">{{ f.value }}</span>
+        <span class="factor-points">{{ "%+.1f"|format(f.points) }} pts</span>
+      </div>
+      <div class="factor-bar"><div class="factor-bar-fill" style="width: {{ f.bar_width }}%;"></div></div>
+      <p class="factor-text">{{ f.sentence }} {{ f.effect }}</p>
+    </li>
+    {% endfor %}
+    {% if exp.other_factors_points|abs >= 0.05 %}
+    <li class="factor factor-{{ 'up' if exp.other_factors_points > 0 else 'down' }}">
+      <div class="factor-head"><span class="factor-field">All other details combined</span><span class="factor-points">{{ "%+.1f"|format(exp.other_factors_points) }} pts</span></div>
+    </li>
+    {% endif %}
+  </ol>
+  <p class="field-help">Total: {{ "%.1f"|format(exp.starting_risk_percent) }}% starting risk, plus the changes above, gives {{ "%.1f"|format(exp.risk_percent) }}%.</p>
+  {% endif %}
+
+  {% if input_data %}
+  <details class="optional-fields">
+    <summary>Transaction details entered ({{ format_label }})</summary>
+    <div class="table-scroll"><table class="detail-table"><tbody>
+      {% for field in input_fields %}{% if field.name in input_data %}<tr><th>{{ field.label }}</th><td>{{ input_data[field.name] if input_data[field.name] != "" else "-" }}</td></tr>{% endif %}{% endfor %}
+    </tbody></table></div>
+  </details>
+  {% endif %}
+  <div class="form-actions"><a class="btn btn-secondary" href="/predict?format={{ prediction.input_format }}">Check another transaction</a></div>
+</section>
+{% endblock %}

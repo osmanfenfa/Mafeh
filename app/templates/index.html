@@ -1,19 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Home &mdash; {{ app_name }}{% endblock %}
+{% block page_heading %}Home{% endblock %}
 
 {% block content %}
 <section class="hero card">
   <h1>Fairness-Aware Machine Learning Platform<br>for Mobile Money Fraud Detection</h1>
 
-  <div class="hero-actions">
-    <a class="btn btn-secondary" href="/predict">Predict a Transaction</a>
-    <a class="btn btn-secondary" href="/dashboard">View Dashboard</a>
-  </div>
-
   {% if not model_trained %}
   <p class="notice notice-warning">
     No model has been trained yet. From the project root, run <code>python train.py</code> to train
-    one from the CSV dataset(s) in <code>data/</code>.
+    after preparing the CSVs in <code>data/</code>.
   </p>
   {% else %}
   <p class="notice notice-success">A fraud detection model is trained and ready to make predictions.</p>
@@ -26,12 +22,12 @@
     <p>Trained on the mobile money transaction data</p>
   </div>
   <div class="feature">
-    <h3>Fairness Evaluation</h3>
-    <p>Fairlearn metrics quantify bias across dataset-appropriate sensitive subgroups.</p>
+    <h3>Transaction-group audit</h3>
+    <p>Compares model outcomes across transaction categories. No demographic attributes are available in these datasets.</p>
   </div>
   <div class="feature">
     <h3>Explainable AI</h3>
-    <p>SHAP values reveal which transaction features drive each fraud prediction.</p>
+    <p>TreeSHAP values describe model-output contributions; they do not show causes or prove fraud.</p>
   </div>
 </section>
 {% endblock %}

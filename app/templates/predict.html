@@ -1,59 +1,57 @@
 {% extends "base.html" %}
-{% block title %}Predict Fraud &mdash; {{ app_name }}{% endblock %}
+{% block title %}Predict a Transaction &mdash; {{ app_name }}{% endblock %}
+{% block page_heading %}Predict a transaction{% endblock %}
+
+{% macro render_field(field, is_required=false) %}
+<div class="form-field">
+  <label for="{{ field.name }}">{{ field.label }}{% if is_required %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}</label>
+  {% if field.type == 'select' %}
+  <select id="{{ field.name }}" name="{{ field.name }}" {{ 'required' if is_required }}>
+    {% if is_required %}<option value="" selected disabled>Choose an option</option>{% endif %}
+    {% for option in field.options %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
+  </select>
+  {% elif field.type == 'number' %}
+  <input type="number" id="{{ field.name }}" name="{{ field.name }}" step="{{ field.step or '1' }}" min="{{ field.min if field.min is not none else 0 }}" {{ 'required' if is_required }} placeholder="{{ 'Enter a value' if is_required else 'Default: ' ~ (field.default or '0') }}">
+  {% else %}
+  <input type="text" id="{{ field.name }}" name="{{ field.name }}" {{ 'required' if is_required }} placeholder="{{ 'Enter a value' if is_required else 'Optional' }}">
+  {% endif %}
+</div>
+{% endmacro %}
 
 {% block content %}
 <section class="card">
-  <h1>Predict Transaction Fraud Risk</h1>
-
-  {% if error %}
-  <p class="notice notice-error">{{ error }}</p>
-  {% endif %}
-
+  <h1>Check a transaction for fraud</h1>
+  {% if error %}<p class="notice notice-error">{{ error }}</p>{% endif %}
   {% if not schema %}
-  <p class="notice notice-warning">
-    No trained model found yet. From the project root, run <code>python train.py</code> to train one
-    from the CSV dataset(s) in <code>data/</code> before predicting.
-  </p>
+  <p class="notice notice-warning">No trained model is available yet. Run <code>python scripts/build_pooled_dataset.py</code> and then <code>python train.py</code>.</p>
   {% else %}
-  <p class="form-hint">Form fields below match the <strong>{{ schema.display_name }}</strong> schema the current model was trained on.</p>
+  {% if not can_predict %}<p class="notice notice-warning">Your account is read-only and cannot submit predictions.</p>{% endif %}
 
-  {% if not can_predict %}
-  <p class="notice notice-warning">
-    Your account is read-only (viewer role) and cannot submit predictions. Ask an admin for the
-    "admin" role if you need to.
-  </p>
-  {% endif %}
-
-  <form action="/predict" method="post" class="form form-grid">
-    {% for field in schema.input_fields %}
-    <div class="form-field">
-      <label for="{{ field.name }}">{{ field.label }}</label>
-      {% if field.type == "select" %}
-      <select id="{{ field.name }}" name="{{ field.name }}" {{ "required" if field.required }}>
-        {% for option in field.options %}
-        <option value="{{ option }}">{{ option }}</option>
-        {% endfor %}
-      </select>
-      {% elif field.type == "text" and field.options %}
-      <input type="text" id="{{ field.name }}" name="{{ field.name }}" list="{{ field.name }}-options" {{ "required" if field.required }}>
-      <datalist id="{{ field.name }}-options">
-        {% for option in field.options %}
-        <option value="{{ option }}">
-        {% endfor %}
-      </datalist>
-      {% elif field.type == "number" %}
-      <input type="number" id="{{ field.name }}" name="{{ field.name }}" step="{{ field.step or '1' }}" value="{{ field.default or '' }}" {{ "required" if field.required }}>
-      {% elif field.type == "datetime-local" %}
-      <input type="datetime-local" id="{{ field.name }}" name="{{ field.name }}">
-      {% else %}
-      <input type="text" id="{{ field.name }}" name="{{ field.name }}" {{ "required" if field.required }}>
-      {% endif %}
-    </div>
+  <p class="form-intro">Choose the format your transaction details are in, then fill in the fields.</p>
+  <nav class="format-tabs" aria-label="Input format">
+    {% for key, fmt in input_formats.items() %}
+    <a href="/predict?format={{ key }}" class="format-tab {{ 'active' if key == input_format }}" {% if key == input_format %}aria-current="page"{% endif %}>{{ fmt.label }}</a>
     {% endfor %}
+  </nav>
+  <p class="field-help">
+    {% if input_format == 'paysim' %}Use the PaySim column names: type, amount, oldbalanceOrg, newbalanceOrig, oldbalanceDest, newbalanceDest.
+    {% elif input_format == 'momtsim' %}Use the MoMTSim column names: transactionType, amount, oldBalInitiator, newBalInitiator, oldBalRecipient, newBalRecipient.
+    {% else %}Use the common (harmonised) field names shared by both simulators, and choose which simulator the values come from.{% endif %}
+  </p>
 
-    <div class="form-actions">
-      <button type="submit" class="btn btn-primary btn-large" {{ "disabled" if not can_predict }}>Predict Fraud Risk</button>
-    </div>
+  {% set fields = input_formats[input_format].fields %}
+  {% set required_names = fields|selectattr('required')|map(attribute='name')|list %}
+  <form action="/predict" method="post" class="form">
+    <input type="hidden" name="input_format" value="{{ input_format }}">
+    <section class="required-group">
+      <h2>Transaction details</h2>
+      <div class="form-grid">
+        {% for field in fields %}{% if field.name in required_names %}{{ render_field(field, true) }}{% endif %}{% endfor %}
+        {% for field in fields %}{% if field.name not in required_names and field.name != 'reference_id' %}{{ render_field(field) }}{% endif %}{% endfor %}
+      </div>
+      <div class="form-grid">{% for field in fields %}{% if field.name == 'reference_id' %}{{ render_field(field) }}{% endif %}{% endfor %}</div>
+    </section>
+    <div class="form-actions"><button type="submit" class="btn btn-primary btn-large" {{ 'disabled' if not can_predict }}>Check fraud risk</button></div>
   </form>
   {% endif %}
 </section>

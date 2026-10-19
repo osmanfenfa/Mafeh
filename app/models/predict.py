@@ -1,127 +1,124 @@
-"""
-Fraud prediction module: loads the persisted pipeline for whichever schema
-is currently "active" (see settings.get_active_schema_name(), set by
-train.py) and scores a single transaction, returning a label, confidence
-score, and local SHAP explanation for that prediction.
+"""Load the current pooled model bundle and score transactions.
 
-Training happens out-of-process (python train.py), so the cache here is
-invalidated by checking the active schema name and the model file's mtime
-rather than an explicit reset call -- a freshly (re)trained model is picked
-up on the next prediction without restarting the web server.
+The bundle holds a default unmitigated `baseline` variant and, when trained,
+a `reweighted` variant (Kamiran-Calders weights on a simulated attribute).
+Neither variant takes group attributes as input.
 """
 from __future__ import annotations
+
+import json
 
 import numpy as np
 import pandas as pd
 
 from app.config import settings
-from app.explain import explain_instance
-from app.utils import DatasetSchema, build_feature_row, engineer_features, get_schema
+from app.explain import ModelExplainer
+from app.explain_text import explain_risk
+from app.utils import POOLED_SCHEMA, PooledSchema, build_feature_row, engineer_features, to_harmonised
 
-_schema_cache: DatasetSchema | None = None
-_schema_cache_name: str | None = None
+FRAUD, LEGITIMATE = "FRAUD", "LEGITIMATE"
 
-_model_cache = None
-_model_cache_name: str | None = None
-_model_cache_version: int | None = None
-_model_mtime: float | None = None
-
-_NOT_TRAINED_MESSAGE = (
-    "No trained model found. Run `python train.py` from the project root to train one "
-    "from the CSV datasets in data/."
-)
+_cache: dict = {}
+_NOT_TRAINED = "No trained model found. Run `python scripts/build_pooled_dataset.py` then `python train.py`."
 
 
-def load_active_schema() -> DatasetSchema:
-    global _schema_cache, _schema_cache_name
-    active_name = settings.get_active_schema_name()
-    if active_name is None:
-        raise FileNotFoundError(_NOT_TRAINED_MESSAGE)
-    if _schema_cache is None or active_name != _schema_cache_name:
-        _schema_cache = get_schema(active_name)
-        _schema_cache_name = active_name
-    return _schema_cache
+def load_active_schema() -> PooledSchema:
+    if settings.get_active_schema_name() != POOLED_SCHEMA.name or not settings.is_trained(POOLED_SCHEMA.name):
+        raise FileNotFoundError(_NOT_TRAINED)
+    return POOLED_SCHEMA
+
+
+def load_bundle() -> tuple[dict, dict, int]:
+    load_active_schema()
+    version = settings.get_current_version(POOLED_SCHEMA.name)
+    path = settings.model_path(POOLED_SCHEMA.name, version)
+    key = (version, path.stat().st_mtime)
+    if _cache.get("key") != key:
+        import joblib
+
+        bundle = joblib.load(path)
+        # Training used parallel trees; for one-row requests thread start-up costs
+        # more than it saves, so serve each request on a single thread.
+        from app.modeling import pipeline_members
+
+        for dm in [*bundle["variants"].values(), bundle["pre_authorisation"]]:
+            for pipeline in pipeline_members(dm.model).values():
+                classifier = pipeline.named_steps["classifier"]
+                if hasattr(classifier, "n_jobs"):
+                    classifier.set_params(n_jobs=1)
+        metadata_path = path.with_name("model_metadata.json")
+        metadata = json.loads(metadata_path.read_text()) if metadata_path.exists() else {}
+        explainers = {name: ModelExplainer(dm, bundle["background"]) for name, dm in bundle["variants"].items()}
+        _cache.update(key=key, bundle=bundle, metadata=metadata, explainers=explainers)
+    return _cache["bundle"], _cache["metadata"], version
 
 
 def load_model():
-    global _model_cache, _model_cache_name, _model_cache_version, _model_mtime
-    active_name = settings.get_active_schema_name()
-    if active_name is None or not settings.is_trained(active_name):
-        raise FileNotFoundError(_NOT_TRAINED_MESSAGE)
-
-    version = settings.get_current_version(active_name)
-    model_path = settings.model_path(active_name, version=version)
-    mtime = model_path.stat().st_mtime
-
-    if (
-        _model_cache is None
-        or active_name != _model_cache_name
-        or version != _model_cache_version
-        or mtime != _model_mtime
-    ):
-        import joblib
-
-        _model_cache = joblib.load(model_path)
-        _model_cache_name = active_name
-        _model_cache_version = version
-        _model_mtime = mtime
-    return _model_cache
+    """Backward-compatible accessor used by the API schema endpoint."""
+    bundle, metadata, version = load_bundle()
+    return bundle, metadata, version
 
 
-def predict_transaction(input_data: dict) -> dict:
-    """Predict whether a single transaction is fraudulent.
+def available_variants() -> list[str]:
+    try:
+        bundle, _, _ = load_bundle()
+    except FileNotFoundError:
+        return ["baseline"]
+    return list(bundle["variants"])
 
-    Prediction classes:
-      0 = Legitimate
-      1 = Fraud
-    """
-    schema = load_active_schema()
-    pipeline = load_model()
-    row = build_feature_row(schema, input_data)
 
-    probabilities = pipeline.predict_proba(row)[0]
-    predicted_class = int(np.argmax(probabilities))
-    confidence = float(probabilities[predicted_class])
+def _variant(bundle: dict, name: str | None):
+    name = name or bundle.get("default_variant", "baseline")
+    if name not in bundle["variants"]:
+        raise ValueError(f"Unknown model variant '{name}'. Available: {', '.join(bundle['variants'])}.")
+    return name, bundle["variants"][name]
 
-    top_features = explain_instance(
-        pipeline, row, schema.feature_columns, list(schema.categorical_features)
-    )
 
-    return {
-        "prediction": "Fraud" if predicted_class == 1 else "Legitimate",
-        "prediction_class": predicted_class,
-        "confidence": round(confidence, 4),
-        "fraud_probability": round(float(probabilities[1]), 4),
-        "top_features": top_features,
+def predict_transaction(input_data: dict, variant: str | None = None, explain: bool = True,
+                        input_format: str = "harmonised") -> dict:
+    """Score one transaction entered in PaySim, MoMTSim or harmonised format."""
+    bundle, _, version = load_bundle()
+    name, dm = _variant(bundle, variant)
+    harmonised = to_harmonised(input_format, input_data)
+    row = build_feature_row(harmonised, dm.feature_set)
+    probability = float(dm.probability(row)[0])
+    predicted = int(probability >= dm.threshold)
+    result = {
+        "prediction": FRAUD if predicted else LEGITIMATE, "prediction_class": predicted,
+        "risk_percent": round(probability * 100, 1),
+        "fraud_probability": round(probability, 4),
+        "confidence": round(probability if predicted else 1 - probability, 4),
+        "decision_threshold": round(float(dm.threshold), 5),
+        "threshold_percent": round(float(dm.threshold) * 100, 1),
+        "input_format": input_format,
+        "model_version": version, "model_variant": name,
     }
+    if explain:
+        contributions, expected = _cache["explainers"][name].explain(row)
+        engineered = row.iloc[0].to_dict()
+        engineered.update({k: v for k, v in harmonised.items() if k in ("source", "txn_type", "counterparty_type")})
+        explanation = explain_risk(contributions[0], float(expected[0]), float(dm.raw_score(row)[0]), dm.calibrator,
+                                   dm.columns, engineered, input_data, input_format)
+        result["explanation"] = explanation
+        result["top_features"] = [
+            {"feature": f["field"], "value": f["value"], "shap_value": f["points"],
+             "direction": "raised the fraud risk" if f["points"] > 0 else "lowered the fraud risk"}
+            for f in explanation["factors"]
+        ]
+    return result
 
 
-def predict_batch(df: pd.DataFrame, schema: DatasetSchema) -> pd.DataFrame:
-    """Score many transactions at once (used by POST /api/predict/batch).
-
-    Vectorized over the whole batch via the pipeline's predict_proba rather
-    than looping predict_transaction() per row -- fast even for thousands of
-    rows -- but skips the per-row SHAP explanation predict_transaction()
-    computes, since re-building a TreeExplainer per row would dominate
-    runtime for a large batch. Returns a DataFrame aligned to df's row
-    order with prediction / prediction_class / confidence / fraud_probability.
-    """
-    pipeline = load_model()
-    engineered = engineer_features(df, schema)
-    for col in schema.feature_columns:
-        if col not in engineered.columns:
-            engineered[col] = 0
-    X = engineered[schema.feature_columns]
-
-    probabilities = pipeline.predict_proba(X)
-    predicted_classes = probabilities.argmax(axis=1)
-    row_index = np.arange(len(df))
-
-    return pd.DataFrame(
-        {
-            "prediction": np.where(predicted_classes == 1, "Fraud", "Legitimate"),
-            "prediction_class": predicted_classes,
-            "confidence": probabilities[row_index, predicted_classes].round(4),
-            "fraud_probability": probabilities[:, 1].round(4),
-        }
-    )
+def predict_batch(frame: pd.DataFrame, variant: str | None = None) -> pd.DataFrame:
+    bundle, _, version = load_bundle()
+    name, dm = _variant(bundle, variant)
+    engineered = engineer_features(frame).reindex(columns=dm.columns)
+    probability = dm.probability(engineered)
+    predicted = probability >= dm.threshold
+    return pd.DataFrame({
+        "prediction": np.where(predicted, FRAUD, LEGITIMATE),
+        "prediction_class": predicted.astype(int),
+        "confidence": np.where(predicted, probability, 1 - probability).round(4),
+        "fraud_probability": probability.round(4), "risk_percent": (probability * 100).round(1),
+        "decision_threshold": dm.threshold,
+        "model_version": version, "model_variant": name,
+    })

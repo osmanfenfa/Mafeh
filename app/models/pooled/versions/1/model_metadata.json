@@ -1,0 +1,42 @@
+{
+  "schema_name": "pooled",
+  "version": 1,
+  "model_name": "random_forest",
+  "threshold": 0.2805882089031327,
+  "feature_set": "post_transaction",
+  "feature_columns": [
+    "amount",
+    "hour_of_day",
+    "sender_balance_before",
+    "amount_to_sender_balance",
+    "sender_balance_after",
+    "recipient_balance_before",
+    "recipient_balance_after",
+    "sender_balance_change",
+    "recipient_balance_change",
+    "sender_balance_error",
+    "recipient_balance_error",
+    "source",
+    "txn_type",
+    "counterparty_type"
+  ],
+  "variants": {
+    "baseline": {
+      "model_name": "random_forest",
+      "mitigation": "none",
+      "threshold": 0.2805882089031327,
+      "feature_set": "post_transaction"
+    },
+    "reweighted": {
+      "model_name": "random_forest",
+      "mitigation": "reweighing:simB_residence",
+      "threshold": 0.21739130434782608,
+      "feature_set": "post_transaction"
+    }
+  },
+  "default_variant": "baseline",
+  "decision_policy": "Default live decisions use the unmitigated baseline. The reweighted variant can be selected per request; it was trained with Kamiran-Calders weights on simB_residence (a SIMULATED attribute) and needs no group input at prediction time.",
+  "calibration": "isotonic regression fitted on the validation split",
+  "threshold_policy": "F1-maximising threshold on calibrated scores of the threshold split; lowest threshold on ties; model not refitted afterwards",
+  "demographic_inputs": []
+}

@@ -1,0 +1,21 @@
+{
+  "threshold": 0.280588,
+  "rows": 799842,
+  "fraud": 16669,
+  "average_precision": 0.480866,
+  "roc_auc": 0.983478,
+  "brier_score": 0.012369,
+  "accuracy": 0.960731,
+  "precision": 0.346208,
+  "recall": 0.995321,
+  "f1_score": 0.513725,
+  "false_positive_rate": 0.040005,
+  "alerts_per_10k_transactions": 599.14,
+  "false_alerts_per_10k_transactions": 391.71,
+  "confusion_matrix": {
+    "true_negative": 751842,
+    "false_positive": 31331,
+    "false_negative": 78,
+    "true_positive": 16591
+  }
+}

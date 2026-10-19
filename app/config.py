@@ -12,9 +12,6 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent
 
-# override=True so .env is always authoritative -- otherwise a stray empty
-# env var of the same name (e.g. from a conda/shell activation script)
-# would silently win over an intentional .env edit.
 load_dotenv(ROOT_DIR / ".env", override=True)
 
 
@@ -41,31 +38,50 @@ class Settings:
     MODEL_DIR = BASE_DIR / "models"
     ACTIVE_SCHEMA_PATH = MODEL_DIR / "active_schema.json"
 
-    # Data storage: every CSV placed directly under data/ is a training source.
+    # Original source CSVs remain in data/; prepared, disjoint splits live below.
     DATA_DIR = ROOT_DIR / "data"
+    DATA_PROCESSED_DIR = DATA_DIR / "processed"
+    POOLED_DIR = DATA_DIR / "pooled"
 
     # PostgreSQL (Supabase) connection string, e.g.
     # postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres
     DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
-    # ML / fairness tunables
+    # Research evaluation settings
     FAIRNESS_THRESHOLD = float(os.getenv("FAIRNESS_THRESHOLD", "0.1"))
     RF_N_ESTIMATORS = int(os.getenv("RF_N_ESTIMATORS", "200"))
+    XGB_N_ESTIMATORS = int(os.getenv("XGB_N_ESTIMATORS", "150"))
+    LGBM_N_ESTIMATORS = int(os.getenv("LGBM_N_ESTIMATORS", "150"))
     _max_depth = os.getenv("RF_MAX_DEPTH", "")
     RF_MAX_DEPTH = int(_max_depth) if _max_depth.strip() else None
     TEST_SIZE = float(os.getenv("TEST_SIZE", "0.2"))
     RANDOM_STATE = int(os.getenv("RANDOM_STATE", "42"))
+    CV_SPLITS = int(os.getenv("CV_SPLITS", "3"))
+    MODEL_N_JOBS = int(os.getenv("MODEL_N_JOBS", str(max(1, (os.cpu_count() or 2) - 1))))
 
-    # Upper bound on rows used to fit the model. Large source files (e.g. the
-    # 6.3M-row PaySim CSV) are stratified-sampled down to this size so a
-    # /train request finishes in a reasonable time and memory budget: every
-    # fraud row is kept (fraud is rare), and legitimate rows are randomly
-    # sampled to fill the remaining quota.
-    MAX_TRAINING_ROWS = int(os.getenv("MAX_TRAINING_ROWS", "300000"))
+    # Sampling from the pooled dataset (8.5 GB RAM target). Train keeps EVERY
+    # fraud row plus a seeded uniform sample of legitimate rows; the later
+    # splits are seeded uniform samples at their natural fraud rate.
+    TRAIN_LEGIT_ROWS = int(os.getenv("TRAIN_LEGIT_ROWS", "400000"))
+    VALIDATION_ROWS = int(os.getenv("VALIDATION_ROWS", "400000"))
+    THRESHOLD_ROWS = int(os.getenv("THRESHOLD_ROWS", "400000"))
+    TEST_ROWS = int(os.getenv("TEST_ROWS", "800000"))
+    MAX_SHAP_ROWS = int(os.getenv("MAX_SHAP_ROWS", "500"))
+    SHAP_BACKGROUND_ROWS = int(os.getenv("SHAP_BACKGROUND_ROWS", "100"))
+    BOOTSTRAP_REPLICATES = int(os.getenv("BOOTSTRAP_REPLICATES", "200"))
+    # Attribute whose Kamiran-Calders reweighing defines the live "reweighted"
+    # model variant. Reweighing needs no group value at prediction time.
+    SERVED_MITIGATION_ATTRIBUTE = os.getenv("SERVED_MITIGATION_ATTRIBUTE", "simB_residence")
+    MITIGATION_ATTRIBUTES = tuple(
+        a.strip() for a in os.getenv(
+            "MITIGATION_ATTRIBUTES", "txn_type,simA_residence,simB_residence,simB_income_band,simB_sex"
+        ).split(",") if a.strip()
+    )
 
     # Upper bound on rows accepted by POST /api/predict/batch per request --
     # batch scoring is synchronous, so this keeps a single request bounded.
     MAX_BATCH_ROWS = int(os.getenv("MAX_BATCH_ROWS", "5000"))
+    MAX_BATCH_BYTES = int(os.getenv("MAX_BATCH_BYTES", str(10 * 1024 * 1024)))
 
     # --- Authentication -----------------------------------------------
     # Session cookie signing key for the browser login (see app/auth.py).
@@ -89,11 +105,14 @@ class Settings:
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
 
     def discover_datasets(self) -> "list[Path]":
-        """Every CSV placed directly under data/ -- these are what
-        `python train.py` trains on. Sorted for deterministic ordering."""
-        if not self.DATA_DIR.exists():
+        """Prepared training partitions; raw CSVs must first be processed."""
+        if not self.DATA_PROCESSED_DIR.exists():
             return []
-        return sorted(p for p in self.DATA_DIR.glob("*.csv") if p.is_file())
+        return sorted(
+            path / "train.csv.gz"
+            for path in self.DATA_PROCESSED_DIR.iterdir()
+            if path.is_dir() and (path / "manifest.json").is_file() and (path / "train.csv.gz").is_file()
+        )
 
     def schema_dir(self, schema_name: str) -> Path:
         d = self.MODEL_DIR / schema_name
@@ -210,5 +229,5 @@ settings = Settings()
 
 # Ensure required directories exist at import time so routes never fail on a
 # missing folder during the first request.
-for _dir in (settings.MODEL_DIR, settings.DATA_DIR, settings.STATIC_DIR):
+for _dir in (settings.MODEL_DIR, settings.DATA_DIR, settings.DATA_PROCESSED_DIR, settings.STATIC_DIR):
     _dir.mkdir(parents=True, exist_ok=True)

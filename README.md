@@ -1,131 +1,75 @@
-# Fairness-Aware Machine Learning Platform for Mobile Money Fraud Detection
+# Mobile-money fraud research prototype
 
-A fraud detection pipeline for mobile money transactions that is
-simultaneously **accurate**, **fairness-aware**, and **explainable**:
+This repository contains a browser application and authenticated JSON API for fairness-aware, explainable fraud review. It trains one model on a **pooled, harmonised dataset** built from two synthetic simulators, PaySim and MoMTSim, and always reports results per source as well as pooled. No real customer data, no Xente data and no Sierra Leone transaction file are used. Demographic attributes in the fairness analysis are **simulated** and are labelled as such everywhere.
 
-- **Fraud detection** — a Random Forest classifier (scikit-learn) trained on the CSV dataset(s) in `data/`.
-- **Fairness evaluation** — Fairlearn measures demographic parity, equal opportunity, and equalized
-  odds across dataset-appropriate sensitive subgroups, flagging possible bias.
-- **Explainable AI** — SHAP explains both global model behaviour and individual predictions.
-- **Web-based deployment** — a single FastAPI + Jinja2 application serves prediction, results, and
-  dashboard pages; training itself is a CLI step (`python train.py`), not a web action.
+## Data sources and use
 
-## Multi-schema dataset support
-
-`data/` can hold CSVs from more than one source. A single model can only fit one feature space, so
-rather than forcing everything into one schema, `python train.py` **groups every CSV in `data/` by
-its detected schema and trains one model per group** — every usable dataset genuinely gets used.
-Files that don't match a supported schema (an unlabeled holdout, a pre-engineered duplicate of
-another file, ...) are reported and skipped rather than blocking the run.
-
-| Schema | Columns | Sensitive attributes |
+| Source | Local file | Notes |
 |---|---|---|
-| `mobile_money` | `transaction_id, customer_id, amount, transaction_type, location, device_type, transaction_time, previous_transactions, customer_age, gender, is_fraud` | `gender`, `location` |
-| `paysim` | `step, type, amount, nameOrig, oldbalanceOrg, newbalanceOrig, nameDest, oldbalanceDest, newbalanceDest, isFraud` | `type`, `counterparty_type` (derived) |
-| `xente` | `TransactionId, BatchId, AccountId, SubscriptionId, CustomerId, CurrencyCode, CountryCode, ProviderId, ProductId, ProductCategory, ChannelId, Amount, Value, TransactionStartTime, PricingStrategy, FraudResult` | `ProviderId`, `ChannelId` (derived) |
-| `sl_mobile_money` | `transaction_id, step, day, hour, ..., provider, transaction_type, amount_sle, channel, device_type, sender_age, sender_gender, province, district, ..., isFraud` | `sender_gender`, `province` |
+| PaySim | `data/paysim dataset.csv` | Lopez-Rojas, Elmir & Axelsson (2016); Kaggle "Synthetic Financial Datasets For Fraud Detection" (ealaxi/paysim1). Licence listed as CC BY-SA 4.0 on Kaggle; confirm on the page before redistribution. |
+| MoMTSim | `data/synthetic_mobile_money_transaction_dataset.csv` | Azamuke (2024), Mendeley Data v2, DOI 10.17632/zhj366m53p.2, CC BY 4.0. |
 
-[PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1) and the Xente/Zindi Uganda dataset have no
-demographic fields, so fairness there is evaluated across transaction-channel proxy groups instead
-of fabricating gender/location data that doesn't exist in the source. The Sierra Leone synthetic
-dataset does carry real demographic fields, so it gets genuine gender/location fairness evaluation.
-
-Each schema's model and reports are stored separately under `app/models/<schema_name>/`, so nothing
-is overwritten when multiple schemas are trained in the same run. The schema whose training set has
-the most rows becomes the "active" model the web app serves (`app/models/active_schema.json`
-records which one) — every trained model still remains on disk for reference.
-
-## Model versioning & rollback
-
-Every `python train.py` run creates a new numbered version for each schema instead of overwriting
-the last one (`app/models/<schema_name>/versions/<n>/`), and only switches the web app over to it
-once every artifact has been written successfully. Past versions stay on disk so you can compare
-accuracy/fairness across retrains or undo a bad one:
-
-
-## Setup
+## 1. Build the pooled dataset
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env    # then fill in DATABASE_URL (see below)
+python scripts/build_pooled_dataset.py
 ```
 
-## Database
+Creates `data/pooled/`:
 
-Prediction history is stored in PostgreSQL
+| File | Purpose |
+|---|---|
+| `transactions.csv.gz` | Every valid transaction from both sources in one schema, with a `split` column (train / validation / threshold / test, chronological within each source). |
+| `simulated_demographics.csv.gz` | One row per sender account: simulated sex, residence and income band under scenario A (independent) and scenario B (balance-linked). Audit only; never a model input. |
+| `group_counts.csv` | Rows, fraud and legitimate counts per split, source and group. |
+| `manifest.json` | Source hashes, licences, row accounting, cut-offs, scenario rules, seeds, software versions, git state. |
+| `README.md`, `DATA_DICTIONARY.md` | Human-readable summary and column definitions. |
 
-The `predictions` table is created automatically on first startup if it doesn't exist. If
-`DATABASE_URL` is left blank, the app still runs — training and prediction work normally, only
-prediction-history logging (Results' "latest prediction" fallback and the Dashboard's history
-table) is disabled, with a banner noting this.
+Split roles: **train** fits models; **validation** selects the model and fits isotonic calibration; **threshold** chooses the decision threshold for the final fitted model (no refit) and fits ThresholdOptimizer; **test** is used once for final reporting.
 
-## Train the model(s)
-
-Training is a CLI step, not a web upload. Put one or more CSVs directly under `data/`, then run:
+## 2. Train
 
 ```powershell
-python train.py
+python train.py            # train and evaluate a new version
+python train.py --history  # list versions
+python train.py --rollback 1
 ```
 
-For each detected schema, this trains a Random Forest classifier (concatenating every CSV of that
-schema into one training run), evaluates accuracy/precision/recall/F1, runs the Fairlearn fairness
-audit, computes global SHAP feature importance.
+Training compares Random Forest, XGBoost, LightGBM, Isolation Forest and a soft-voting ensemble for two tasks (post-transaction review and pre-authorisation), calibrates, sets the threshold, evaluates on the untouched test split (pooled, per source, unseen senders), audits operational and simulated groups, runs offline reweighing and ThresholdOptimizer, computes SHAP and explanation checks, and saves everything under `app/models/pooled/versions/<n>/`. Sample sizes are set in `.env` (`TRAIN_LEGIT_ROWS`, `VALIDATION_ROWS`, `THRESHOLD_ROWS`, `TEST_ROWS`).
 
-## Run the web app
+## Fairness and explanations
+
+Primary fairness metric: the false-positive-rate gap (legitimate customers flagged more often in some groups). Operational groups are transaction categories; simulated groups are not people. A gap below the 0.1 review cutoff is not proof of fairness. ThresholdOptimizer needs group data at prediction time and is offline only. The live service uses the unmitigated **baseline** by default; a **reweighted** variant (Kamiran-Calders weights on a simulated attribute, no group input needed) can be chosen per request.
+
+SHAP values are contributions to the uncalibrated model score in probability points, with stated methods and an additivity check. They describe the model, not causes or proof of fraud. No staff user study has been conducted.
+
+## 3. Run the application
+
+Configure `.env` with `DATABASE_URL`, a stable `SECRET_KEY`, `API_KEY` and optional admin bootstrap values, then:
 
 ```powershell
 python run.py
 ```
 
-## Usage flow
+API: `/api/health` (open), `/api/schema`, `/api/predict` (JSON; optional `model_variant`, `explain`), `/api/predict/batch` (CSV in harmonised or raw PaySim/MoMTSim columns; optional `?model_variant=`). Responses state the model, version, variant and threshold, and whether the prediction was saved.
 
-1. **Train** (CLI) — `python train.py`, as above.
-2. **Predict** (`/predict`) — submit a single transaction (the form adapts to whichever schema the
-   active model was trained on) to get a Fraud/Legitimate prediction, a confidence score, and a
-   per-transaction SHAP explanation.
-3. **Results** (`/results`) — view the latest prediction plus model/fairness/explainability reports.
-4. **Dashboard** (`/dashboard`) — aggregate stats and charts (fraud vs legitimate, top SHAP features,
-   prediction history).
-
-## JSON API (system integration)
-
-For a mobile money company's own transaction-processing system to call directly, rather than only
-the HTML form:
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/health` | Liveness/readiness check: `{"status", "model_trained", "active_schema", "db_configured"}` |
-| `GET /api/schema` | The active model's field definitions, so a caller can build its integration without hardcoding names |
-| `POST /api/predict` | Score one transaction. JSON body: `{field_name: value, ...}` per `GET /api/schema`. Returns `{"schema", "prediction", "confidence", "fraud_probability", "top_features"}` |
-| `POST /api/predict/batch` | Score many transactions at once. Multipart CSV upload (`file`), capped at `MAX_BATCH_ROWS` (default 5000) rows per request. Accepts either the simplified field names from `GET /api/schema` or the original dataset's raw column names. No per-row SHAP (would dominate runtime on a large batch) — use `/api/predict` when you need that. |
+## 4. Verify, benchmark and record evidence
 
 ```powershell
-curl -X POST http://127.0.0.1:8000/api/predict -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" -d "{\"amount\": 181.0, \"type\": \"TRANSFER\", \"oldbalanceOrg\": 181.0, \"newbalanceOrig\": 0, \"oldbalanceDest\": 0, \"newbalanceDest\": 0, \"counterparty_type\": \"Customer\", \"hour_of_day\": 3}"
+python -m unittest discover -s tests -v
+uvicorn app.main:app --port 8000 --workers 1          # separate terminal, API_KEY set
+python scripts/benchmark_api.py --output documentation\api_benchmark.json
+python scripts/record_evidence.py                      # test_results.json + evidence_manifest.json
+python scripts/build_revised_chapters.py               # regenerate dissertation chapters
 ```
 
-Every prediction made through the API (single or batch) is logged to the same `predictions` table
-that powers `/dashboard`'s history, alongside ones made through the web form.
+Exact dependency versions are in `requirements-lock.txt`.
 
-## Authentication
+## Important limits
 
-Nothing is open by default. Two separate mechanisms, for two different kinds of caller:
-
-- **Browser (human) login** — session cookie, two roles: `admin` (can view everything and submit
-  predictions) and `viewer` (read-only: `/results`, `/dashboard`, but `/predict` is blocked). Every
-  page redirects to `/login` if you're not signed in.
-- **API (machine) calls** — a static bearer token, since a backend system can't do a cookie login
-  flow. Set `API_KEY` in `.env`, then send `Authorization: Bearer <API_KEY>` on `/api/schema`,
-  `/api/predict`, and `/api/predict/batch`. `GET /api/health` stays open for load balancers/monitoring.
-  Leaving `API_KEY` blank disables the API entirely (503) rather than leaving it open.
-
-There is deliberately no web UI for creating accounts — that's its own attack surface for a
-privilege-bearing action. Manage accounts with the CLI instead:
-
-```powershell
-python manage_users.py create alice admin   
-python manage_users.py create bob viewer
-python manage_users.py list
-python manage_users.py delete bob
-```
+- Both sources are synthetic; results do not establish performance for Sierra Leonean operators or customers.
+- Demographic groups are simulated; no real demographic fairness result exists.
+- The primary model uses post-transaction balances (post-event review); pre-authorisation is a separate, weaker experiment.
+- The F1-chosen threshold is a research choice, not an operator cost policy.
+- The load benchmark is a single-machine measurement, not production capacity.
+- Human evaluation of explanations, live operator integration and field impact have not been carried out.

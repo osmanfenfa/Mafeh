@@ -1,0 +1,336 @@
+{
+  "dataset": "pooled_paysim_momtsim_v1",
+  "created_at_utc": "2026-10-19T13:00:15.528209+00:00",
+  "sources": {
+    "paysim": {
+      "file": "paysim dataset.csv",
+      "sha256": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b",
+      "title": "Synthetic Financial Datasets For Fraud Detection (PaySim)",
+      "citation": "Lopez-Rojas, E. A., Elmir, A., & Axelsson, S. (2016). PaySim: A financial mobile money simulator for fraud detection. 28th European Modeling and Simulation Symposium (EMSS), 249-255.",
+      "distribution": "Kaggle dataset ealaxi/paysim1 (https://www.kaggle.com/datasets/ealaxi/paysim1), local copy downloaded by the author.",
+      "license": "Listed as CC BY-SA 4.0 on the Kaggle page according to the author's download; the page could not be machine-verified on 19 Oct 2026 - author must confirm on the page before citing.",
+      "step_unit": "1 step = 1 hour of simulated time (PaySim documentation); 743 steps = about 30 days.",
+      "row_accounting": {
+        "source_rows": 6362620,
+        "invalid_rows_removed": 0,
+        "invalid_label_rows": 0,
+        "exact_duplicate_rows_retained": 0,
+        "negative_amount_rows": 0,
+        "retained_rows": 6362620
+      },
+      "amount_band_edges_from_train": [
+        9104.92,
+        34958.786,
+        122348.852,
+        245223.112
+      ],
+      "hour_cycle_evidence": {
+        "autocorrelation_lag_12": -0.1794,
+        "autocorrelation_lag_24": 0.8046,
+        "mean_rows_per_step_by_step_mod_24": {
+          "0": 2386.2,
+          "1": 874.5,
+          "2": 290.9,
+          "3": 64.7,
+          "4": 40.0,
+          "5": 52.9,
+          "6": 110.3,
+          "7": 289.9,
+          "8": 868.2,
+          "9": 9145.7,
+          "10": 13733.2,
+          "11": 14386.8,
+          "12": 15594.1,
+          "13": 15112.1,
+          "14": 14182.4,
+          "15": 13441.5,
+          "16": 14245.5,
+          "17": 14191.6,
+          "18": 18726.1,
+          "19": 20897.2,
+          "20": 17862.2,
+          "21": 7993.7,
+          "22": 6276.0,
+          "23": 4556.7
+        },
+        "interpretation": "A positive lag-24 and negative lag-12 autocorrelation indicates a daily cycle, supporting hour_of_day = step mod 24."
+      },
+      "fraud_by_source_txn_type": {
+        "CASH_IN": {
+          "rows": 1399284,
+          "fraud": 0
+        },
+        "CASH_OUT": {
+          "rows": 2237500,
+          "fraud": 4116
+        },
+        "DEBIT": {
+          "rows": 41432,
+          "fraud": 0
+        },
+        "PAYMENT": {
+          "rows": 2151495,
+          "fraud": 0
+        },
+        "TRANSFER": {
+          "rows": 532909,
+          "fraud": 4097
+        }
+      },
+      "accounts": {
+        "unique_sender_accounts": 6353307,
+        "test_senders_also_seen_earlier": 2239,
+        "test_unique_senders": 918421
+      }
+    },
+    "momtsim": {
+      "file": "synthetic_mobile_money_transaction_dataset.csv",
+      "sha256": "da951eb95735da96271740a3e66b676b342d3831ce3111cd19dbfa020d3bd0a7",
+      "title": "Synthetic Mobile Money Transaction Dataset (MoMTSim)",
+      "citation": "Azamuke, D. (2024). Synthetic Mobile Money Transaction Dataset (Version 2) [Data set]. Mendeley Data. https://doi.org/10.17632/zhj366m53p.2 (published 29 October 2024; Makerere University). Related article: https://doi.org/10.1109/ACCESS.2024.3439012 (full citation to be completed from the article).",
+      "distribution": "Mendeley Data record https://data.mendeley.com/datasets/zhj366m53p/2",
+      "license": "CC BY 4.0 (verified on the Mendeley Data record, 19 Oct 2026).",
+      "step_unit": "Not defined on the Mendeley record. Treated as 1 hour because transaction counts show a 24-step daily cycle (see hour_cycle_evidence).",
+      "row_accounting": {
+        "source_rows": 1720181,
+        "invalid_rows_removed": 0,
+        "invalid_label_rows": 0,
+        "exact_duplicate_rows_retained": 0,
+        "negative_amount_rows": 0,
+        "retained_rows": 1720181
+      },
+      "amount_band_edges_from_train": [
+        599.78,
+        16876.34,
+        27138.15,
+        123191.36
+      ],
+      "hour_cycle_evidence": {
+        "autocorrelation_lag_12": -0.1416,
+        "autocorrelation_lag_24": 0.3827,
+        "mean_rows_per_step_by_step_mod_24": {
+          "0": 10506.3,
+          "1": 8643.7,
+          "2": 7897.0,
+          "3": 7738.5,
+          "4": 7700.3,
+          "5": 7627.5,
+          "6": 7780.0,
+          "7": 8567.0,
+          "8": 10198.2,
+          "9": 11370.3,
+          "10": 10412.7,
+          "11": 11697.5,
+          "12": 13095.5,
+          "13": 12650.5,
+          "14": 13524.8,
+          "15": 12978.8,
+          "16": 15264.0,
+          "17": 15384.3,
+          "18": 16434.3,
+          "19": 18189.3,
+          "20": 16041.5,
+          "21": 15027.8,
+          "22": 14694.8,
+          "23": 13272.0
+        },
+        "interpretation": "A positive lag-24 and negative lag-12 autocorrelation indicates a daily cycle, supporting hour_of_day = step mod 24."
+      },
+      "fraud_by_source_txn_type": {
+        "DEBIT": {
+          "rows": 5392,
+          "fraud": 0
+        },
+        "DEPOSIT": {
+          "rows": 384431,
+          "fraud": 0
+        },
+        "PAYMENT": {
+          "rows": 667245,
+          "fraud": 0
+        },
+        "TRANSFER": {
+          "rows": 569328,
+          "fraud": 175518
+        },
+        "WITHDRAWAL": {
+          "rows": 93785,
+          "fraud": 0
+        }
+      },
+      "accounts": {
+        "unique_sender_accounts": 13462,
+        "test_senders_also_seen_earlier": 9933,
+        "test_unique_senders": 9962
+      }
+    }
+  },
+  "split_policy": {
+    "ratios_within_each_source": {
+      "train": 0.6,
+      "validation": 0.15,
+      "threshold": 0.1,
+      "test": 0.15
+    },
+    "method": "Chronological by whole simulation step within each source; steps are never divided.",
+    "roles": {
+      "train": "model fitting only",
+      "validation": "model/feature-set selection and probability calibration (isotonic)",
+      "threshold": "decision-threshold selection and ThresholdOptimizer fitting for the final fitted model",
+      "test": "final evaluation only; never used for any choice"
+    }
+  },
+  "splits_by_source": {
+    "paysim": {
+      "train": {
+        "rows": 3820599,
+        "fraud": 3193,
+        "legitimate": 3817406,
+        "fraud_prevalence": 0.000836,
+        "unique_senders": 3817177,
+        "first_step": 1,
+        "last_step": 281
+      },
+      "validation": {
+        "rows": 961244,
+        "fraud": 556,
+        "legitimate": 960688,
+        "fraud_prevalence": 0.000578,
+        "unique_senders": 961021,
+        "first_step": 282,
+        "last_step": 335
+      },
+      "threshold": {
+        "rows": 662160,
+        "fraud": 458,
+        "legitimate": 661702,
+        "fraud_prevalence": 0.000692,
+        "unique_senders": 662078,
+        "first_step": 336,
+        "last_step": 378
+      },
+      "test": {
+        "rows": 918617,
+        "fraud": 4006,
+        "legitimate": 914611,
+        "fraud_prevalence": 0.004361,
+        "unique_senders": 918421,
+        "first_step": 379,
+        "last_step": 743
+      }
+    },
+    "momtsim": {
+      "train": {
+        "rows": 1035820,
+        "fraud": 94301,
+        "legitimate": 941519,
+        "fraud_prevalence": 0.09104,
+        "unique_senders": 13424,
+        "first_step": 0,
+        "last_step": 76
+      },
+      "validation": {
+        "rows": 262168,
+        "fraud": 36400,
+        "legitimate": 225768,
+        "fraud_prevalence": 0.138842,
+        "unique_senders": 9468,
+        "first_step": 77,
+        "last_step": 106
+      },
+      "threshold": {
+        "rows": 168070,
+        "fraud": 24254,
+        "legitimate": 143816,
+        "fraud_prevalence": 0.144309,
+        "unique_senders": 8683,
+        "first_step": 107,
+        "last_step": 126
+      },
+      "test": {
+        "rows": 254123,
+        "fraud": 20563,
+        "legitimate": 233560,
+        "fraud_prevalence": 0.080918,
+        "unique_senders": 9962,
+        "first_step": 127,
+        "last_step": 143
+      }
+    }
+  },
+  "splits_pooled": {
+    "train": {
+      "rows": 4856419,
+      "fraud": 97494
+    },
+    "validation": {
+      "rows": 1223412,
+      "fraud": 36956
+    },
+    "threshold": {
+      "rows": 830230,
+      "fraud": 24712
+    },
+    "test": {
+      "rows": 1172740,
+      "fraud": 24569
+    }
+  },
+  "pooling_note": "Sources keep separate step clocks; `source` is a model feature and every result is also reported per source. The two simulators have very different fraud rates.",
+  "account_tokens": {
+    "method": "salted SipHash-2-4 of source-scoped raw sender ID (pandas hash_array), 16 hex chars",
+    "salt_id": "unimak-8655-pooled-v1",
+    "raw_ids_retained": false
+  },
+  "simulated_demographics": {
+    "file": "simulated_demographics.csv.gz",
+    "columns": [
+      "simA_sex",
+      "simA_residence",
+      "simA_income_band",
+      "simB_sex",
+      "simB_residence",
+      "simB_income_band"
+    ],
+    "status": "SIMULATED. Not observed, not inferred from real people, not Sierra Leone customer data.",
+    "use": "Offline fairness stress tests only. Excluded from model features and from the prediction API.",
+    "seed_salt": "unimak-8655-simdemo-v1",
+    "scenarios": {
+      "marginals": {
+        "female_share": 0.508,
+        "rural_share": 0.591,
+        "income_band": "relative terciles (low / middle / high), one third each by construction",
+        "source": "Statistics Sierra Leone (2016), 2015 Population and Housing Census: Summary of Final Results - sex ratio 96.8 males per 100 females (50.8% female); 59.0% rural, 41.0% urban. Data were generated with rural_share 0.591, 0.1 percentage point above the census figure.",
+        "caveat": "Population shares are not mobile-money-user shares; they only set plausible group sizes."
+      },
+      "simA": {
+        "name": "Scenario A - independent (null) assignment",
+        "rule": "Each sender account gets sex, residence and income band from deterministic per-account random draws using the marginals above, independent of every transaction field and of fraud.",
+        "expected_behaviour": "Any FPR/TPR gap is sampling noise; gaps should be small and intervals should cover zero."
+      },
+      "simB": {
+        "name": "Scenario B - behaviour-linked assignment (assumed relationships)",
+        "rule": "p = within-source percentile of the account's sender balance at its first observed transaction. P(rural) = 0.591 + 0.25 * (1 - 2p); P(female) = 0.508 + 0.08 * (1 - 2p); income band = within-source tercile of (p + 0.15 * z), z ~ N(0, 1) per account.",
+        "expected_behaviour": "Groups differ in balance-related behaviour, so a model that uses balances can produce group gaps. Gaps measure the model under this imposed construction, not social reality."
+      }
+    }
+  },
+  "operational_groups": [
+    "txn_type",
+    "counterparty_type",
+    "amount_band",
+    "source"
+  ],
+  "software": {
+    "python": "3.13.16",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1"
+  },
+  "git": {
+    "commit": null,
+    "uncommitted_changes": false
+  },
+  "source_notes_updated": "Citation/licence text updated 19 Oct 2026 after checking the Mendeley record; data unchanged."
+}

@@ -1,116 +1,136 @@
-"""
-Explainable AI using SHAP.
+"""SHAP explanations with stated units, reference data and an additivity check.
 
-RandomForestClassifier is a tree ensemble, so shap.TreeExplainer gives exact
-Shapley values efficiently (no background sampling needed). This module
-produces two kinds of explanation:
-
-- Global: which features drive fraud predictions across the whole test set
-  (used on the dashboard / training summary).
-- Local: which features drove one specific transaction's prediction (shown
-  on the results page right after a /predict call).
+Every member of a model is explained in the same unit - probability points of
+the UNCALIBRATED model score - so contributions can be averaged across the
+soft-voting ensemble:
+  * random forest: path-dependent TreeSHAP (sklearn forests output probabilities
+    directly; reference distribution = training-node cover);
+  * XGBoost / LightGBM: interventional TreeSHAP with model_output="probability"
+    against a fixed background sample (features treated as independent);
+  * anything else: permutation SHAP on predict_proba (model-agnostic fallback).
+Expected value + sum(contributions) is checked against the explained score.
+Explanations describe the model's output; they are not causes of, or evidence
+for, fraud.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 import shap
+from sklearn.ensemble import RandomForestClassifier
 
+from app.modeling import DecisionModel, pipeline_members
 from app.utils import pretty_name
 
-
-def _fraud_class_shap_values(shap_values) -> np.ndarray:
-    """Normalize SHAP's output (which varies across versions/estimators) to
-    a single (n_samples, n_features) array of contributions toward the
-    "fraud" (class 1) prediction."""
-    if isinstance(shap_values, list):
-        # Older SHAP: one array per class.
-        return np.asarray(shap_values[1] if len(shap_values) > 1 else shap_values[0])
-    arr = np.asarray(shap_values)
-    if arr.ndim == 3:
-        # Newer SHAP: (n_samples, n_features, n_classes)
-        return arr[:, :, 1]
-    return arr
+OUTPUT_UNITS = ("SHAP contribution to the UNCALIBRATED model score, in probability points (0-1 scale). "
+                "Isotonic calibration and the decision threshold are applied after this score.")
 
 
-def _impact_level(value: float, max_value: float) -> str:
-    if max_value <= 0:
-        return "Low"
-    ratio = value / max_value
-    if ratio >= 0.66:
-        return "High"
-    if ratio >= 0.33:
-        return "Medium"
-    return "Low"
+def _fraud(values) -> np.ndarray:
+    if isinstance(values, list):
+        values = values[1] if len(values) > 1 else values[0]
+    array = np.asarray(values, dtype=float)
+    if array.ndim == 3:
+        array = array[:, :, 1]
+    return array.reshape(1, -1) if array.ndim == 1 else array
 
 
-def compute_global_shap(
-    pipeline,
-    X_sample: pd.DataFrame,
-    feature_columns: list[str],
-    categorical_features: list[str],
-    top_n: int = 5,
-) -> list[dict]:
-    """Rank features by mean absolute SHAP contribution across a sample of
-    transactions (typically the held-out test set from training)."""
-    preprocessor = pipeline.named_steps["preprocessor"]
-    classifier = pipeline.named_steps["classifier"]
-
-    X_transformed = preprocessor.transform(X_sample[feature_columns])
-    explainer = shap.TreeExplainer(classifier)
-    raw_shap_values = explainer.shap_values(X_transformed)
-    fraud_shap = _fraud_class_shap_values(raw_shap_values)
-
-    mean_abs_importance = np.abs(fraud_shap).mean(axis=0)
-    ranked = sorted(zip(feature_columns, mean_abs_importance), key=lambda pair: pair[1], reverse=True)
-    ranked = ranked[:top_n]
-    max_importance = ranked[0][1] if ranked else 1.0
-
-    return [
-        {
-            "feature": pretty_name(name),
-            "importance": round(float(value), 4),
-            "impact": _impact_level(value, max_importance),
-        }
-        for name, value in ranked
-    ]
+def _expected(value) -> float:
+    array = np.atleast_1d(np.asarray(value, dtype=float))
+    return float(array[1] if array.size > 1 else array[0])
 
 
-def explain_instance(
-    pipeline,
-    X_row: pd.DataFrame,
-    feature_columns: list[str],
-    categorical_features: list[str],
-    top_n: int = 5,
-) -> list[dict]:
-    """Explain a single transaction's prediction: which features pushed the
-    model toward or away from flagging it as fraud."""
-    preprocessor = pipeline.named_steps["preprocessor"]
-    classifier = pipeline.named_steps["classifier"]
+class ModelExplainer:
+    def __init__(self, decision_model: DecisionModel, background: pd.DataFrame):
+        self.decision_model = decision_model
+        self.columns = decision_model.columns
+        self.members = []
+        for name, pipeline in pipeline_members(decision_model.model).items():
+            preprocessor = pipeline.named_steps["preprocessor"]
+            classifier = pipeline.named_steps["classifier"]
+            background_matrix = preprocessor.transform(background[self.columns])
+            if isinstance(classifier, RandomForestClassifier):
+                explainer = shap.TreeExplainer(classifier, feature_perturbation="tree_path_dependent")
+                method = "path-dependent TreeSHAP (random forest output is a probability)"
+            else:
+                try:
+                    explainer = shap.TreeExplainer(classifier, data=background_matrix, model_output="probability",
+                                                   feature_perturbation="interventional")
+                    method = "interventional TreeSHAP, model_output=probability"
+                except Exception:
+                    predict = lambda m, c=classifier: c.predict_proba(m)[:, 1]
+                    explainer = shap.PermutationExplainer(predict, background_matrix)
+                    method = "permutation SHAP on predict_proba (model-agnostic fallback)"
+            self.members.append((name, preprocessor, explainer, method))
+        self.methods = {name: method for name, _, _, method in self.members}
+        self.background_rows = int(len(background))
 
-    X_transformed = preprocessor.transform(X_row[feature_columns])
-    explainer = shap.TreeExplainer(classifier)
-    raw_shap_values = explainer.shap_values(X_transformed)
-    fraud_shap = _fraud_class_shap_values(raw_shap_values)[0]  # single row
+    def explain(self, frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+        """Return (contributions [n, features], expected values [n]) averaged over members."""
+        contributions, expected = [], []
+        for _, preprocessor, explainer, _ in self.members:
+            matrix = preprocessor.transform(frame[self.columns])
+            if isinstance(explainer, shap.PermutationExplainer):
+                result = explainer(matrix)
+                contributions.append(np.asarray(result.values, dtype=float))
+                expected.append(np.asarray(result.base_values, dtype=float).reshape(-1))
+            else:
+                contributions.append(_fraud(explainer.shap_values(matrix, check_additivity=False)))
+                expected.append(np.full(len(frame), _expected(explainer.expected_value)))
+        # Preprocessor output order equals numeric + categorical = self.columns.
+        return np.mean(contributions, axis=0), np.mean(expected, axis=0)
 
-    raw_values = X_row.iloc[0]
-    ranked_idx = np.argsort(np.abs(fraud_shap))[::-1][:top_n]
+    def additivity_error(self, frame: pd.DataFrame) -> np.ndarray:
+        values, expected = self.explain(frame)
+        return np.abs(expected + values.sum(axis=1) - self.decision_model.raw_score(frame))
 
-    explanations = []
-    for idx in ranked_idx:
-        name = feature_columns[idx]
-        contribution = float(fraud_shap[idx])
-        display_value = raw_values[name]
-        if name in categorical_features:
-            value_str = str(display_value)
-        else:
-            value_str = f"{float(display_value):.2f}"
-        explanations.append(
-            {
-                "feature": pretty_name(name),
-                "value": value_str,
-                "shap_value": round(contribution, 4),
-                "direction": "increases fraud risk" if contribution > 0 else "decreases fraud risk",
-            }
-        )
-    return explanations
+
+def global_importance(explainer: ModelExplainer, frame: pd.DataFrame, top_n: int = 10) -> list[dict]:
+    values, _ = explainer.explain(frame)
+    importance = np.abs(values).mean(axis=0)
+    ranked = sorted(zip(explainer.columns, importance), key=lambda pair: pair[1], reverse=True)[:top_n]
+    maximum = float(ranked[0][1]) if ranked else 0.0
+    return [{
+        "feature": pretty_name(name), "feature_key": name, "importance": round(float(value), 6),
+        "impact": "High" if maximum and value >= maximum * 0.66 else "Medium" if maximum and value >= maximum * 0.33 else "Low",
+    } for name, value in ranked]
+
+
+def explain_instance(explainer: ModelExplainer, row: pd.DataFrame, top_n: int = 6) -> dict:
+    values, expected = explainer.explain(row)
+    contributions = values[0]
+    raw_score = float(explainer.decision_model.raw_score(row)[0])
+    order = np.argsort(np.abs(contributions))[::-1]
+    shown, hidden = order[:top_n], order[top_n:]
+    items = []
+    for index in shown:
+        name = explainer.columns[index]
+        value = row.iloc[0][name]
+        try:
+            value = f"{float(value):,.2f}"
+        except (TypeError, ValueError):
+            value = str(value)
+        contribution = float(contributions[index])
+        items.append({
+            "feature": pretty_name(name), "value": value, "shap_value": round(contribution, 5),
+            "direction": "raised the model score" if contribution > 0 else "lowered the model score",
+        })
+    other = float(contributions[hidden].sum()) if len(hidden) else 0.0
+    raised = [item["feature"] for item in items if item["shap_value"] > 0][:2]
+    lowered = [item["feature"] for item in items if item["shap_value"] < 0][:2]
+    parts = []
+    if raised:
+        parts.append("The largest contributions raising the model score came from " + " and ".join(raised) + ".")
+    if lowered:
+        parts.append("Contributions lowering the score came from " + " and ".join(lowered) + ".")
+    parts.append("These describe how the model reached its score, not why a transaction is or is not fraud. "
+                 "A flag is a prompt for human review, not an accusation.")
+    return {
+        "top_features": items,
+        "other_features_contribution": round(other, 5),
+        "base_value": round(float(expected[0]), 5),
+        "explained_raw_score": round(raw_score, 5),
+        "additivity_error": round(abs(float(expected[0]) + float(contributions.sum()) - raw_score), 6),
+        "summary": " ".join(parts),
+        "output_space": OUTPUT_UNITS,
+    }

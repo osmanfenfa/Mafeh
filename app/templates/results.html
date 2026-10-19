@@ -1,159 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Results &mdash; {{ app_name }}{% endblock %}
+{% block page_heading %}Model results{% endblock %}
 
 {% block content %}
 <section class="card">
-  <h1>Results</h1>
-
-  {% if not prediction and not all_training %}
-  <p class="notice notice-warning">
-    Nothing to show yet. Run <code>python train.py</code> to train a model, or
-    <a href="/predict">make a prediction</a> first.
-  </p>
+  <h1>Model results</h1>
+  <p class="form-hint">Each trained dataset has a separate report. Open a dataset report from the sidebar to review its performance, errors, fairness checks, and explanations.</p>
+  {% if error %}<p class="notice notice-warning">{{ error }}</p>{% endif %}
+  {% if not all_training %}
+  <p class="notice notice-warning">No trained model reports are available yet. Run <code>python train.py</code> from the project root to train the models.</p>
+  {% else %}
+  <div class="table-scroll"><table class="detail-table report-table report-results-table">
+    <thead><tr><th>Dataset</th><th>Source</th><th>Rows processed</th><th>Version</th><th>Status</th></tr></thead>
+    <tbody>{% for schema_name, training in all_training.items() %}
+      <tr>
+        <th>{{ training.schema_display_name }}</th>
+        <td>{{ training.dataset_sources|join(', ') }}</td>
+        <td>{{ "{:,}".format(training.dataset_rows_used) }}{% if training.sampled %} of {{ "{:,}".format(training.dataset_rows_total) }}{% endif %}</td>
+        <td>v{{ training.version }}</td>
+        <td>{% if schema_name == active_schema_name %}<span class="badge badge-success">Used for predictions</span>{% else %}Report available in sidebar{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
   {% endif %}
-
-  {% if prediction %}
-  <div class="result-block">
-    <h2>Fraud Prediction</h2>
-    <div class="prediction-card prediction-{{ 'fraud' if prediction.prediction == 'Fraud' else 'legit' }}">
-      <div class="prediction-label">{{ prediction.prediction }}</div>
-      <div class="prediction-confidence">
-        Confidence: <strong>{{ "%.1f"|format(prediction.confidence * 100) }}%</strong>
-      </div>
-      {% if prediction.fraud_probability is not none %}
-      <div class="confidence-bar">
-        <div class="confidence-bar-fill" style="width: {{ (prediction.fraud_probability * 100)|round(1) }}%;"></div>
-      </div>
-      <div class="confidence-bar-label">Fraud probability: {{ "%.1f"|format(prediction.fraud_probability * 100) }}%</div>
-      {% endif %}
-    </div>
-
-    {% if input_data %}
-    <h3>Submitted Transaction</h3>
-    <table class="detail-table">
-      <tbody>
-        {% for key, value in input_data.items() %}
-        <tr><th>{{ key|pretty }}</th><td>{{ value if value != "" else "&mdash;"|safe }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% endif %}
-  </div>
-  {% endif %}
-
-  {% if prediction and prediction.top_features %}
-  <div class="result-block">
-    <h2>Explainability (SHAP) &mdash; This Transaction</h2>
-    <ol class="feature-importance-list">
-      {% for item in prediction.top_features %}
-      <li>
-        <span class="feature-name">{{ item.feature }}</span>
-        <span class="badge badge-{{ 'danger' if item.direction == 'increases fraud risk' else 'success' }}">{{ item.direction }}</span>
-        <span class="feature-value">(value: {{ item.value }}, contribution: {{ item.shap_value }})</span>
-      </li>
-      {% endfor %}
-    </ol>
-  </div>
-  {% endif %}
-
-  {% for schema_name, training in all_training.items() %}
-  <div class="result-block">
-    <h2>
-      {{ training.schema_display_name }} <span class="version-tag">v{{ training.version }}</span>
-      {% if schema_name == active_schema_name %}<span class="badge badge-success">Active model</span>{% endif %}
-    </h2>
-    <p class="form-hint">
-      {{ training.dataset_rows_used }} of {{ training.dataset_rows_total }} rows{{ ", stratified-sampled" if training.sampled else "" }}
-      from {{ training.dataset_sources|join(', ') }}. Trained {{ training.trained_at }}.
-    </p>
-
-    <div class="metric-grid">
-      <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(training.metrics.accuracy * 100) }}%</span><span class="metric-label">Accuracy</span></div>
-      <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(training.metrics.precision * 100) }}%</span><span class="metric-label">Precision</span></div>
-      <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(training.metrics.recall * 100) }}%</span><span class="metric-label">Recall</span></div>
-      <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(training.metrics.f1_score * 100) }}%</span><span class="metric-label">F1 Score</span></div>
-    </div>
-
-    <h3>Confusion Matrix</h3>
-    <table class="detail-table confusion-table">
-      <thead>
-        <tr><th></th><th>Predicted Legitimate</th><th>Predicted Fraud</th></tr>
-      </thead>
-      <tbody>
-        <tr><th>Actual Legitimate</th><td>{{ training.metrics.confusion_matrix.true_negative }}</td><td>{{ training.metrics.confusion_matrix.false_positive }}</td></tr>
-        <tr><th>Actual Fraud</th><td>{{ training.metrics.confusion_matrix.false_negative }}</td><td>{{ training.metrics.confusion_matrix.true_positive }}</td></tr>
-      </tbody>
-    </table>
-
-    <h3>Fairness Evaluation</h3>
-    <p class="fairness-summary {{ 'notice-error' if training.fairness_report.overall_bias_detected else 'notice-success' }} notice">
-      {% if training.fairness_report.overall_bias_detected %}
-        Possible bias detected: at least one sensitive attribute exceeds the fairness threshold
-        ({{ training.fairness_report.threshold }}).
-      {% else %}
-        No significant bias detected across evaluated sensitive attributes (threshold {{ training.fairness_report.threshold }}).
-      {% endif %}
-    </p>
-
-    {% for attribute, report in training.fairness_report.by_attribute.items() %}
-    <div class="fairness-attribute">
-      <h4>Sensitive Attribute: {{ attribute|pretty }}
-        <span class="badge {{ 'badge-danger' if report.bias_detected else 'badge-success' }}">
-          {{ 'Bias Flagged' if report.bias_detected else 'Fair' }}
-        </span>
-      </h4>
-      <table class="detail-table">
-        <tbody>
-          <tr><th>Demographic Parity Difference</th><td>{{ report.demographic_parity_difference }}</td></tr>
-          <tr><th>Equal Opportunity Difference</th><td>{{ report.equal_opportunity_difference }}</td></tr>
-          <tr><th>Equalized Odds Difference</th><td>{{ report.equalized_odds_difference }}</td></tr>
-        </tbody>
-      </table>
-    </div>
-    {% endfor %}
-
-    <h3>Explainability (SHAP) &mdash; Global</h3>
-    <p>Top features driving fraud predictions across this model overall:</p>
-    <ol class="feature-importance-list">
-      {% for item in training.shap_report %}
-      <li>
-        <span class="feature-name">{{ item.feature }}</span>
-        <span class="badge badge-impact-{{ item.impact|lower }}">{{ item.impact }} impact</span>
-      </li>
-      {% endfor %}
-    </ol>
-
-    {% set history = all_history.get(schema_name, []) %}
-    {% if history|length > 1 %}
-    <h3>Model History</h3>
-    <p class="form-hint">
-      Every retrain of this schema, newest first. Roll back to a previous version with
-      <code>python train.py --rollback {{ schema_name }} &lt;version&gt;</code>.
-    </p>
-    <table class="detail-table">
-      <thead>
-        <tr><th>Version</th><th>Trained</th><th>Rows Used</th><th>Accuracy</th><th>F1</th><th>Fairness</th><th></th></tr>
-      </thead>
-      <tbody>
-        {% for entry in history %}
-        <tr>
-          <td>v{{ entry.version }}</td>
-          <td>{{ entry.trained_at }}</td>
-          <td>{{ entry.dataset_rows_used }}</td>
-          <td>{{ "%.1f"|format(entry.metrics.accuracy * 100) }}%</td>
-          <td>{{ "%.1f"|format(entry.metrics.f1_score * 100) }}%</td>
-          <td>
-            <span class="badge {{ 'badge-danger' if entry.fairness_report.overall_bias_detected else 'badge-success' }}">
-              {{ 'Bias Flagged' if entry.fairness_report.overall_bias_detected else 'Fair' }}
-            </span>
-          </td>
-          <td>{% if entry.is_current %}<span class="badge badge-success">Current</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% endif %}
-  </div>
-  {% endfor %}
 </section>
 {% endblock %}
