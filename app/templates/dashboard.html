@@ -5,7 +5,11 @@
 {% block content %}
 {% set format_names = {"paysim": "PaySim", "momtsim": "MoMTSim", "harmonised": "Harmonised"} %}
 <section class="card">
-  <h1>Dashboard</h1>
+  <div class="page-intro">
+    <div><p class="hero-eyebrow">Saved activity</p><h1>Prototype overview</h1></div>
+    {% if user.role == 'admin' %}<a class="btn btn-primary" href="/predict">Review a transaction</a>{% else %}<a class="btn btn-secondary" href="/results">Browse evaluation reports</a>{% endif %}
+  </div>
+  <p class="prototype-note">These totals describe model classifications saved by this prototype. They are not test-set performance or confirmed fraud outcomes.</p>
 
   {% if not db_configured %}
   <p class="notice notice-warning">Prediction history is off because no database is connected. Predictions still work, but they are not listed here.</p>
@@ -13,16 +17,16 @@
 
   {% set total = pred_stats.total_predictions %}
   <div class="metric-grid dashboard-grid">
-    <div class="metric-tile"><span class="metric-value">{{ total }}</span><span class="metric-label">Transactions checked</span></div>
-    <div class="metric-tile metric-danger"><span class="metric-value">{{ pred_stats.fraud_predictions }}</span><span class="metric-label">FRAUD</span></div>
-    <div class="metric-tile metric-success"><span class="metric-value">{{ pred_stats.legitimate_predictions }}</span><span class="metric-label">LEGITIMATE</span></div>
-    <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(100 * pred_stats.fraud_predictions / total) if total else "0.0" }}%</span><span class="metric-label">Share predicted FRAUD</span></div>
+    <div class="metric-tile"><span class="metric-value">{{ total }}</span><span class="metric-label">Saved predictions</span></div>
+    <div class="metric-tile metric-danger"><span class="metric-value">{{ pred_stats.fraud_predictions }}</span><span class="metric-label">Model label: FRAUD</span></div>
+    <div class="metric-tile metric-success"><span class="metric-value">{{ pred_stats.legitimate_predictions }}</span><span class="metric-label">Model label: LEGITIMATE</span></div>
+    <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(100 * pred_stats.fraud_predictions / total) if total else "0.0" }}%</span><span class="metric-label">Share flagged by the model</span></div>
   </div>
 
   {% if total %}
   <div class="chart-grid">
     <div class="chart-card">
-      <h3>FRAUD vs LEGITIMATE</h3>
+      <h3>Saved model classifications</h3>
       <canvas id="predictionChart"></canvas>
     </div>
   </div>
@@ -33,7 +37,7 @@
   <div class="table-scroll">
     <table class="detail-table history-table">
       <thead>
-        <tr><th>Time</th><th>Reference</th><th>Format</th><th>Amount</th><th>Result</th><th>Fraud risk</th></tr>
+        <tr><th>Time</th><th>Reference</th><th>Format</th><th>Amount</th><th>Model label</th><th>Estimated risk</th></tr>
       </thead>
       <tbody>
         {% for row in history %}

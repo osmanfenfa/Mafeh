@@ -4,7 +4,9 @@
 
 {% block content %}
 <section class="hero card">
+  <p class="hero-eyebrow">Mobile money research prototype</p>
   <h1>Fairness-Aware Machine Learning Platform<br>for Mobile Money Fraud Detection</h1>
+  <p class="hero-subtitle">Review transaction risk, inspect the model’s reasons, and compare its measured performance across simulated data sources.</p>
 
   {% if not model_trained %}
   <p class="notice notice-warning">
@@ -12,8 +14,13 @@
     after preparing the CSVs in <code>data/</code>.
   </p>
   {% else %}
-  <p class="notice notice-success">A fraud detection model is trained and ready to make predictions.</p>
+  <p class="notice notice-success">A trained model is available in this research prototype. Its outputs support review; they are not confirmed fraud findings.</p>
   {% endif %}
+  <p class="prototype-note">Model evidence in this project comes from synthetic transaction simulators. It should not be read as evidence about real Sierra Leonean customers or mobile money operators.</p>
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="/predict">Review a transaction</a>
+    <a class="btn btn-secondary" href="/results">Explore model results</a>
+  </div>
 </section>
 
 <section class="card feature-grid">

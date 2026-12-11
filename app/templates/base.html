@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% block title %}{{ app_name }}{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}?v=20261207-ui">
 {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -47,17 +47,17 @@
   <div class="app-workspace">
     <header class="app-topbar">
       <button class="sidebar-toggle" type="button" aria-label="Hide navigation" aria-expanded="true" aria-controls="app-sidebar"><span aria-hidden="true">‹</span></button>
-      <div class="topbar-title"><span class="topbar-kicker">Fairness-aware fraud detection</span><strong>{% block page_heading %}Mobile money insights{% endblock %}</strong></div>
+      <div class="topbar-title"><span class="topbar-kicker">Research prototype &middot; simulator-based data</span><strong>{% block page_heading %}Mobile money insights{% endblock %}</strong></div>
       <span class="topbar-model">{% if active_schema_name %}Active model: {{ active_schema_name|pretty }}{% else %}No active model{% endif %}</span>
     </header>
-    <main class="app-content">
+    <main class="app-content" id="main-content">
 {% else %}
 <header class="site-header">
   <div class="container header-inner">
     <div class="brand"><span class="brand-text"><span class="brand-title">Mafe</span><span class="brand-subtitle">Fairly Detecting Fraud in Mobile Money Transaction</span></span></div>
   </div>
 </header>
-<main class="container">
+<main class="container" id="main-content">
 {% endif %}
 {% block content %}{% endblock %}
 {% if user %}

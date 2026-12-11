@@ -4,24 +4,30 @@
 
 {% block content %}
 <section class="card">
-  <h1>Model results</h1>
-  <p class="form-hint">Each trained dataset has a separate report. Open a dataset report from the sidebar to review its performance, errors, fairness checks, and explanations.</p>
+  <div class="page-intro">
+    <div><p class="hero-eyebrow">Offline evaluation</p><h1>Model results</h1></div>
+    <span class="status-pill">Research evidence</span>
+  </div>
+  <p class="form-hint">Open a dataset report to review test performance, error patterns, fairness checks, model explanations, and evaluation limits. These reports describe the supplied simulator data.</p>
   {% if error %}<p class="notice notice-warning">{{ error }}</p>{% endif %}
   {% if not all_training %}
   <p class="notice notice-warning">No trained model reports are available yet. Run <code>python train.py</code> from the project root to train the models.</p>
   {% else %}
-  <div class="table-scroll"><table class="detail-table report-table report-results-table">
-    <thead><tr><th>Dataset</th><th>Source</th><th>Rows processed</th><th>Version</th><th>Status</th></tr></thead>
-    <tbody>{% for schema_name, training in all_training.items() %}
-      <tr>
-        <th>{{ training.schema_display_name }}</th>
-        <td>{{ training.dataset_sources|join(', ') }}</td>
-        <td>{{ "{:,}".format(training.dataset_rows_used) }}{% if training.sampled %} of {{ "{:,}".format(training.dataset_rows_total) }}{% endif %}</td>
-        <td>v{{ training.version }}</td>
-        <td>{% if schema_name == active_schema_name %}<span class="badge badge-success">Used for predictions</span>{% else %}Report available in sidebar{% endif %}</td>
-      </tr>
-    {% endfor %}</tbody>
-  </table></div>
+  <div class="dataset-grid">
+    {% for schema_name, training in all_training.items() %}
+    <article class="dataset-card">
+      <div class="dataset-card-heading">
+        <div><p class="report-eyebrow">Dataset report &middot; v{{ training.version }}</p><h2>{{ training.schema_display_name }}</h2></div>
+        {% if schema_name == active_schema_name %}<span class="badge badge-success">Active in prototype</span>{% else %}<span class="status-pill">Report available</span>{% endif %}
+      </div>
+      <dl class="dataset-meta">
+        <div><dt>Sources</dt><dd>{{ training.dataset_sources|join(', ') }}</dd></div>
+        <div><dt>Rows used</dt><dd>{{ "{:,}".format(training.dataset_rows_used) }}{% if training.sampled %} of {{ "{:,}".format(training.dataset_rows_total) }}{% endif %}</dd></div>
+      </dl>
+      <a class="dataset-link" href="/results/{{ schema_name }}">Open evaluation report <span aria-hidden="true">&#8594;</span></a>
+    </article>
+    {% endfor %}
+  </div>
   {% endif %}
 </section>
 {% endblock %}
