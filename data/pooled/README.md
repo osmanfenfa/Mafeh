@@ -30,5 +30,6 @@ ThresholdOptimizer; **test** is used once, for final reporting.
 ## What the demographic columns are and are not
 They are **simulated**. Neither PaySim nor MoMTSim contains people's demographics. Scenario A assigns groups at
 random using census-level shares (a null check). Scenario B links groups to account balance by stated assumption
-(a stress test). Results on these columns describe how the model behaves under those constructions; they are
+(a stress test). Scenario C links groups to how much of the account's activity is transfers (a mitigation stress test:
+the model's false alerts concentrate in transfers). Results on these columns describe how the model behaves under those constructions; they are
 **not** evidence about Sierra Leonean customers and must not be reported as demographic fairness findings.

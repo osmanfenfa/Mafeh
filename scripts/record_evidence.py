@@ -107,7 +107,10 @@ def main() -> int:
             "variants": metadata.get("variants"), "default_variant": metadata.get("default_variant"),
         },
         "reports": {p.name: sha256(p) for p in sorted(model_dir.glob("*.json"))} if model_dir else {},
-        "benchmark": {"file": "documentation/api_benchmark.json", "sha256": sha256(DOCS / "api_benchmark.json")},
+        "api_evidence": {
+            f"documentation/{name}": sha256(DOCS / name) if (DOCS / name).is_file() else None
+            for name in ("api_benchmark.json", "api_benchmark_4workers.json", "pipeline_replay.json")
+        },
         "tests": {k: tests[k] for k in ("total", "passed", "failed", "errors", "skipped")},
         "software": {"python": platform.python_version(), **{
             p: package_version(p) for p in ("numpy", "pandas", "scikit-learn", "xgboost", "lightgbm", "shap",
@@ -117,8 +120,10 @@ def main() -> int:
         "reproduce": [
             "python scripts/build_pooled_dataset.py",
             "python train.py",
-            "uvicorn app.main:app --port 8000 --workers 1  (separate terminal, API_KEY set)",
-            "python scripts/benchmark_api.py --output documentation/api_benchmark.json",
+            "API_RATE_LIMIT_PER_MINUTE=0 uvicorn app.main:app --port 8000 --workers 1  (separate terminal, API_KEY set)",
+            "python scripts/benchmark_api.py --workers 1 --output documentation/api_benchmark.json",
+            "python scripts/replay_pipeline.py --output documentation/pipeline_replay.json",
+            "(restart the server with --workers 4) python scripts/benchmark_api.py --workers 4 --output documentation/api_benchmark_4workers.json",
             "python scripts/record_evidence.py",
             "python scripts/build_revised_chapters.py",
         ],

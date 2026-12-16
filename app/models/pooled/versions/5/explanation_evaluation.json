@@ -1,0 +1,36 @@
+{
+  "status": "computed",
+  "sample": "500 test rows, stratified 50% fraud / 50% legitimate",
+  "methods": {
+    "random_forest": "path-dependent TreeSHAP (random forest output is a probability)",
+    "lightgbm": "interventional TreeSHAP, model_output=probability",
+    "isolation_forest_by_type": "permutation SHAP, one antithetic permutation, 25 background rows (type-wise Isolation Forest score)"
+  },
+  "background_rows": 100,
+  "additivity": {
+    "max_abs_error": 0.00144355,
+    "mean_abs_error": 5.124e-05,
+    "check": "expected value + sum(SHAP) vs uncalibrated model score"
+  },
+  "stability": {
+    "rows": 100,
+    "perturbations_per_row": 5,
+    "perturbation": "numeric inputs multiplied by (1 + N(0, 0.01))",
+    "mean_spearman_rank_correlation": 0.9668,
+    "mean_top3_jaccard": 0.858
+  },
+  "deletion": {
+    "rows": 200,
+    "replacement": "train-sample median (numeric) / mode (categorical)",
+    "top_1": {
+      "mean_score_drop_shap_ranked": 0.03694,
+      "mean_score_drop_random": 0.047654
+    },
+    "top_3": {
+      "mean_score_drop_shap_ranked": 0.46385,
+      "mean_score_drop_random": 0.147938
+    },
+    "reading": "A larger drop for SHAP-ranked than random features indicates the attributions identify features the model actually relies on (faithfulness)."
+  },
+  "human_evaluation": "Not conducted. No participant data exist; usefulness and clarity for staff are untested."
+}

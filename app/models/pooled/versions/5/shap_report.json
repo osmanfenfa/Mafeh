@@ -1,0 +1,126 @@
+{
+  "post_transaction": [
+    {
+      "feature": "Transaction type",
+      "feature_key": "txn_type",
+      "importance": 0.148655,
+      "impact": "High"
+    },
+    {
+      "feature": "Simulator source",
+      "feature_key": "source",
+      "importance": 0.062791,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Sender balance discrepancy",
+      "feature_key": "sender_balance_error",
+      "importance": 0.042642,
+      "impact": "Low"
+    },
+    {
+      "feature": "Amount relative to sender's usual amount",
+      "feature_key": "amount_to_sender_prior_mean",
+      "importance": 0.039026,
+      "impact": "Low"
+    },
+    {
+      "feature": "Sender balance change",
+      "feature_key": "sender_balance_change",
+      "importance": 0.033566,
+      "impact": "Low"
+    },
+    {
+      "feature": "Counterparty type",
+      "feature_key": "counterparty_type",
+      "importance": 0.030066,
+      "impact": "Low"
+    },
+    {
+      "feature": "Recipient balance change",
+      "feature_key": "recipient_balance_change",
+      "importance": 0.026701,
+      "impact": "Low"
+    },
+    {
+      "feature": "Recipient's earlier incoming transactions",
+      "feature_key": "recipient_prior_txn_count",
+      "importance": 0.025233,
+      "impact": "Low"
+    },
+    {
+      "feature": "Sender's earlier transactions",
+      "feature_key": "sender_prior_txn_count",
+      "importance": 0.021984,
+      "impact": "Low"
+    },
+    {
+      "feature": "Hours since sender's last transaction",
+      "feature_key": "sender_hours_since_last",
+      "importance": 0.020491,
+      "impact": "Low"
+    }
+  ],
+  "pre_authorisation": [
+    {
+      "feature": "Transaction type",
+      "feature_key": "txn_type",
+      "importance": 0.168713,
+      "impact": "High"
+    },
+    {
+      "feature": "Simulator source",
+      "feature_key": "source",
+      "importance": 0.12027,
+      "impact": "High"
+    },
+    {
+      "feature": "Amount relative to sender balance",
+      "feature_key": "amount_to_sender_balance",
+      "importance": 0.058493,
+      "impact": "Medium"
+    },
+    {
+      "feature": "Transaction amount",
+      "feature_key": "amount",
+      "importance": 0.051519,
+      "impact": "Low"
+    },
+    {
+      "feature": "Counterparty type",
+      "feature_key": "counterparty_type",
+      "importance": 0.047429,
+      "impact": "Low"
+    },
+    {
+      "feature": "Amount relative to sender's usual amount",
+      "feature_key": "amount_to_sender_prior_mean",
+      "importance": 0.044181,
+      "impact": "Low"
+    },
+    {
+      "feature": "Recipient's earlier incoming transactions",
+      "feature_key": "recipient_prior_txn_count",
+      "importance": 0.021026,
+      "impact": "Low"
+    },
+    {
+      "feature": "Sender's earlier transactions",
+      "feature_key": "sender_prior_txn_count",
+      "importance": 0.013451,
+      "impact": "Low"
+    },
+    {
+      "feature": "Hours since sender's last transaction",
+      "feature_key": "sender_hours_since_last",
+      "importance": 0.010782,
+      "impact": "Low"
+    },
+    {
+      "feature": "Sender balance before",
+      "feature_key": "sender_balance_before",
+      "importance": 0.010615,
+      "impact": "Low"
+    }
+  ]
+}

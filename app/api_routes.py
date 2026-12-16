@@ -233,3 +233,62 @@ async def api_predict_batch(request: Request, file: UploadFile = File(...)):
             for i, r in enumerate(records)
         ],
     }
+
+
+# ---------------------------------------------------------------- wallet and cases (operator integration)
+def _db_call(fn, *args):
+    try:
+        return fn(*args)
+    except database.DatabaseUnavailableError:
+        raise HTTPException(status_code=503, detail="Database unavailable.")
+
+
+@router.post("/api/transactions", dependencies=API_GUARDS)
+async def api_transaction(request: Request):
+    """Post a wallet transaction for a registered customer; it is scored and a case is opened when flagged.
+    Body: {"sender_phone", "kind": TRANSFER|CASH_IN|CASH_OUT|PAYMENT, "amount", "counterparty"}."""
+    from app import wallet
+    body = await _read_json_body(request)
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Request body must be a JSON object.")
+    customer = _db_call(database.get_customer, None, wallet.normalise_phone(body.get("sender_phone", "")))
+    if customer is None:
+        raise HTTPException(status_code=404, detail="No customer with that phone number.")
+    try:
+        txn = _db_call(wallet.transact, customer["id"], body.get("kind"), body.get("amount"), body.get("counterparty", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    keys = ("id", "reference_id", "kind", "amount", "status", "label", "risk", "model_version", "model_variant",
+            "decision_threshold")
+    return {**{k: txn[k] for k in keys}, "saved": True}
+
+
+@router.get("/api/cases", dependencies=API_GUARDS)
+def api_cases(status: str | None = None):
+    if status and status not in database.CASE_STATUSES:
+        raise HTTPException(status_code=400, detail=f"status must be one of: {', '.join(database.CASE_STATUSES)}")
+    return {"cases": _db_call(database.list_cases, status)}
+
+
+@router.get("/api/cases/{case_id}", dependencies=API_GUARDS)
+def api_case(case_id: int):
+    case = _db_call(database.get_case, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found.")
+    case["transaction"]["explanation"] = json.loads(case["transaction"]["explanation"] or "null")
+    case["transaction"]["input_data"] = json.loads(case["transaction"]["input_data"] or "null")
+    return case
+
+
+@router.post("/api/cases/{case_id}/actions", dependencies=API_GUARDS)
+async def api_case_action(request: Request, case_id: int):
+    """Body: {"action": one of the case statuses or a free action, "note", "username"}."""
+    body = await _read_json_body(request)
+    action = str((body or {}).get("action", "")).strip()
+    if not action:
+        raise HTTPException(status_code=400, detail="action is required.")
+    try:
+        _db_call(database.case_action, case_id, str(body.get("username") or "api"), action, str(body.get("note", "")))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return {"case_id": case_id, "recorded": action}

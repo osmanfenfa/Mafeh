@@ -1,73 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Dashboard &mdash; {{ app_name }}{% endblock %}
-{% block page_heading %}Overview{% endblock %}
-
+{% from "_macros.html" import chip %}
+{% block title %}History{% endblock %}
+{% block page_heading %}History{% endblock %}
 {% block content %}
-{% set format_names = {"paysim": "PaySim", "momtsim": "MoMTSim", "harmonised": "Harmonised"} %}
 <section class="card">
-  <div class="page-intro">
-    <div><p class="hero-eyebrow">Saved activity</p><h1>Prototype overview</h1></div>
-    {% if user.role == 'admin' %}<a class="btn btn-primary" href="/predict">Review a transaction</a>{% else %}<a class="btn btn-secondary" href="/results">Browse evaluation reports</a>{% endif %}
-  </div>
-  <p class="prototype-note">These totals describe model classifications saved by this prototype. They are not test-set performance or confirmed fraud outcomes.</p>
-
-  {% if not db_configured %}
-  <p class="notice notice-warning">Prediction history is off because no database is connected. Predictions still work, but they are not listed here.</p>
-  {% endif %}
-
-  {% set total = pred_stats.total_predictions %}
-  <div class="metric-grid dashboard-grid">
-    <div class="metric-tile"><span class="metric-value">{{ total }}</span><span class="metric-label">Saved predictions</span></div>
-    <div class="metric-tile metric-danger"><span class="metric-value">{{ pred_stats.fraud_predictions }}</span><span class="metric-label">Model label: FRAUD</span></div>
-    <div class="metric-tile metric-success"><span class="metric-value">{{ pred_stats.legitimate_predictions }}</span><span class="metric-label">Model label: LEGITIMATE</span></div>
-    <div class="metric-tile"><span class="metric-value">{{ "%.1f"|format(100 * pred_stats.fraud_predictions / total) if total else "0.0" }}%</span><span class="metric-label">Share flagged by the model</span></div>
-  </div>
-
-  {% if total %}
-  <div class="chart-grid">
-    <div class="chart-card">
-      <h3>Saved model classifications</h3>
-      <canvas id="predictionChart"></canvas>
-    </div>
-  </div>
-  {% endif %}
-
-  <h2>Recent predictions</h2>
-  {% if history %}
-  <div class="table-scroll">
-    <table class="detail-table history-table">
-      <thead>
-        <tr><th>Time</th><th>Reference</th><th>Format</th><th>Amount</th><th>Model label</th><th>Estimated risk</th></tr>
-      </thead>
-      <tbody>
-        {% for row in history %}
-        {% set is_fraud = row.prediction in ['FRAUD', 'Fraud', 'Flag for review'] %}
-        {% set fmt = row.input_data.input_format if row.input_data and row.input_data.input_format else '' %}
-        <tr>
-          <td>{{ row.created_at }}</td>
-          <td>{{ row.reference_id or '-' }}</td>
-          <td>{{ format_names.get(fmt, '-') }}</td>
-          <td>{{ "{:,.2f}".format(row.amount) if row.amount is not none else '-' }}</td>
-          <td><span class="badge {{ 'badge-danger' if is_fraud else 'badge-success' }}">{{ 'FRAUD' if is_fraud else 'LEGITIMATE' }}</span></td>
-          <td>{{ "%.1f"|format(row.fraud_probability * 100) }}%</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="notice">No predictions yet. Open "Predict a transaction" from the sidebar to check the first one.</p>
-  {% endif %}
+  <h1>Wallet transactions</h1>
+  <p class="form-hint">Every wallet transaction with the model version, variant and threshold that scored it. Amounts are pooled simulator units.</p>
+  {% if transactions %}
+  <div class="table-scroll"><table class="history-table">
+    <thead><tr><th>Time</th><th>Reference</th><th>Customer</th><th>Type</th><th>Amount</th><th>Label</th><th>Risk</th><th>Model</th><th>Status</th></tr></thead>
+    <tbody>{% for t in transactions %}<tr><td>{{ t.created_at }}</td><td>{{ t.reference_id }}</td><td>{{ t.customer_name }}</td><td>{{ t.kind }}</td><td>{{ t.amount|money }}</td>
+      <td>{{ chip(t.label or 'Not scored') }}</td><td>{{ t.risk|pct }}</td><td>v{{ t.model_version }} · {{ t.model_variant }} · {{ t.decision_threshold|pct }}</td><td>{{ chip(t.status) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="form-hint">No wallet transactions yet.</p>{% endif %}
 </section>
-{% endblock %}
-
-{% block extra_scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-<script>
-  window.dashboardPredictions = {
-    fraud: {{ pred_stats.fraud_predictions }},
-    legitimate: {{ pred_stats.legitimate_predictions }}
-  };
-</script>
-<script src="{{ url_for('static', path='js/dashboard.js') }}"></script>
+<section class="card">
+  <h2>Predict Transaction checks</h2>
+  {% if history %}
+  <div class="table-scroll"><table class="history-table">
+    <thead><tr><th>Time</th><th>Reference</th><th>Amount</th><th>Label</th><th>Risk</th><th>Model</th></tr></thead>
+    <tbody>{% for p in history %}<tr><td>{{ p.created_at }}</td><td>{{ p.reference_id or '—' }}</td><td>{{ p.amount|money }}</td><td>{{ chip(p.prediction) }}</td><td>{{ p.fraud_probability|pct }}</td><td>v{{ p.model_version }} · {{ p.model_variant }} · {{ p.decision_threshold|pct }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="form-hint">No checks yet.</p>{% endif %}
+</section>
 {% endblock %}

@@ -18,10 +18,9 @@ load_dotenv(ROOT_DIR / ".env", override=True)
 class Settings:
     """Runtime configuration for the fraud detection platform."""
 
-    APP_NAME = os.getenv(
-        "APP_NAME",
-        "Fairness-Aware Machine Learning Platform for Mobile Money Fraud Detection",
-    )
+    APP_NAME = os.getenv("APP_NAME", "MAFeh")
+    # The model needs a simulator "source"; wallet transactions and the staff form use this one (never user-chosen).
+    WALLET_MODEL_SOURCE = os.getenv("WALLET_MODEL_SOURCE", "paysim")
     HOST = os.getenv("APP_HOST", "127.0.0.1")
     PORT = int(os.getenv("APP_PORT", "8000"))
     RELOAD = os.getenv("APP_RELOAD", "true").lower() == "true"
@@ -31,10 +30,6 @@ class Settings:
     STATIC_DIR = BASE_DIR / "static"
 
     # ML artifacts (model + generated reports live alongside the training code).
-    # Since data/ can hold CSVs of different schemas that can't share one
-    # feature space, each schema gets its own trained model + reports under
-    # app/models/<schema_name>/, and ACTIVE_SCHEMA_PATH records which one the
-    # web app currently serves for /predict, /results, /dashboard.
     MODEL_DIR = BASE_DIR / "models"
     ACTIVE_SCHEMA_PATH = MODEL_DIR / "active_schema.json"
 
@@ -57,6 +52,8 @@ class Settings:
     TEST_SIZE = float(os.getenv("TEST_SIZE", "0.2"))
     RANDOM_STATE = int(os.getenv("RANDOM_STATE", "42"))
     CV_SPLITS = int(os.getenv("CV_SPLITS", "3"))
+    # Random-search configurations per boosted family and feature set (trial 0 = defaults).
+    TUNING_TRIALS = int(os.getenv("TUNING_TRIALS", "6"))
     MODEL_N_JOBS = int(os.getenv("MODEL_N_JOBS", str(max(1, (os.cpu_count() or 2) - 1))))
 
     # Sampling from the pooled dataset (8.5 GB RAM target). Train keeps EVERY
@@ -69,38 +66,35 @@ class Settings:
     MAX_SHAP_ROWS = int(os.getenv("MAX_SHAP_ROWS", "500"))
     SHAP_BACKGROUND_ROWS = int(os.getenv("SHAP_BACKGROUND_ROWS", "100"))
     BOOTSTRAP_REPLICATES = int(os.getenv("BOOTSTRAP_REPLICATES", "200"))
-    # Attribute whose Kamiran-Calders reweighing defines the live "reweighted"
-    # model variant. Reweighing needs no group value at prediction time.
-    SERVED_MITIGATION_ATTRIBUTE = os.getenv("SERVED_MITIGATION_ATTRIBUTE", "simB_residence")
+    # simC_income_band: the simulated attribute with the largest baseline gap (scenario C).
+    SERVED_MITIGATION_ATTRIBUTE = os.getenv("SERVED_MITIGATION_ATTRIBUTE", "simC_income_band")
     MITIGATION_ATTRIBUTES = tuple(
         a.strip() for a in os.getenv(
-            "MITIGATION_ATTRIBUTES", "txn_type,simA_residence,simB_residence,simB_income_band,simB_sex"
+            "MITIGATION_ATTRIBUTES",
+            "source,txn_type,amount_band,simA_residence,simB_residence,simC_residence,simC_income_band"
         ).split(",") if a.strip()
     )
 
-    # Upper bound on rows accepted by POST /api/predict/batch per request --
-    # batch scoring is synchronous, so this keeps a single request bounded.
+
     MAX_BATCH_ROWS = int(os.getenv("MAX_BATCH_ROWS", "5000"))
     MAX_BATCH_BYTES = int(os.getenv("MAX_BATCH_BYTES", str(10 * 1024 * 1024)))
+    # A single-transaction JSON body is a few hundred bytes; anything far larger is rejected (413).
+    MAX_JSON_BYTES = int(os.getenv("MAX_JSON_BYTES", str(16 * 1024)))
+    API_RATE_LIMIT_PER_MINUTE = int(os.getenv("API_RATE_LIMIT_PER_MINUTE", "600"))
+    API_RATE_BURST = int(os.getenv("API_RATE_BURST", "60"))
+    BATCH_RATE_COST = int(os.getenv("BATCH_RATE_COST", "20"))
 
-    # --- Authentication -----------------------------------------------
-    # Session cookie signing key for the browser login (see app/auth.py).
-    # If left unset, a random key is generated at import time -- every
-    # server restart then invalidates existing sessions, which is fine for
-    # local use but should be set explicitly for anything longer-lived.
+    # --- Authentication ---
     _env_secret_key = os.getenv("SECRET_KEY", "").strip()
     SECRET_KEY = _env_secret_key or secrets.token_hex(32)
     SECRET_KEY_WAS_GENERATED = not bool(_env_secret_key)
     SESSION_MAX_AGE_SECONDS = int(os.getenv("SESSION_MAX_AGE_SECONDS", str(8 * 3600)))
 
     # Static bearer token required by POST /api/predict, /api/predict/batch,
-    # and GET /api/schema (Authorization: Bearer <API_KEY>). Left blank, the
-    # API is disabled entirely rather than left open.
+    # and GET /api/schema (Authorization: Bearer <API_KEY>).
     API_KEY = os.getenv("API_KEY", "").strip()
 
-    # Bootstraps the first login on startup, but ONLY if no user exists yet
-    # (see app/main.py on_startup) -- afterward, manage accounts with
-    # `python manage_users.py` instead of editing these.
+
     ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "").strip()
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
 
@@ -119,14 +113,11 @@ class Settings:
         d.mkdir(parents=True, exist_ok=True)
         return d
 
-    # ----------------------------------------------------------------------
+
     # Model versioning: every `python train.py` run for a schema creates a
     # new numbered version under <schema>/versions/<n>/ instead of
     # overwriting the previous one, so a bad retrain can be rolled back and
-    # past accuracy/fairness scores stay available for comparison. A
-    # `current_version.json` pointer records which version is "live" for
-    # that schema; it only advances after a training run succeeds end to end.
-    # ----------------------------------------------------------------------
+    # past accuracy/fairness scores stay available for comparison.
     def versions_dir(self, schema_name: str) -> Path:
         d = self.schema_dir(schema_name) / "versions"
         d.mkdir(parents=True, exist_ok=True)
@@ -159,9 +150,6 @@ class Settings:
                 return json.loads(path.read_text())["version"]
             except (json.JSONDecodeError, KeyError, OSError):
                 pass
-        # Self-heal: if versions exist on disk but the pointer is missing or
-        # unreadable, fall back to the newest one rather than reporting
-        # "not trained".
         versions = self.list_versions(schema_name)
         return versions[-1] if versions else None
 
@@ -227,7 +215,5 @@ class Settings:
 
 settings = Settings()
 
-# Ensure required directories exist at import time so routes never fail on a
-# missing folder during the first request.
 for _dir in (settings.MODEL_DIR, settings.DATA_DIR, settings.DATA_PROCESSED_DIR, settings.STATIC_DIR):
     _dir.mkdir(parents=True, exist_ok=True)

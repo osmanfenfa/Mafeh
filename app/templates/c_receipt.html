@@ -1,0 +1,18 @@
+{% extends "c_base.html" %}
+{% from "_macros.html" import chip %}
+{% block title %}Receipt{% endblock %}
+{% block body %}
+<section class="mf-card wallet-form">
+  <div class="mf-head"><h1 style="margin:0">{{ kinds[txn.kind] }}</h1>{{ chip(txn.status) }}</div>
+  <p class="receipt-amount">{{ txn.amount|money }} <small>simulator units</small></p>
+  {% if txn.status == 'Under review' %}<p class="notice notice-warning">We're doing a routine check on this transaction to keep your money safe. You don't need to do anything. If we need you, we'll call you.</p>{% endif %}
+  <table class="mf-table"><tbody>
+    <tr><th>Reference</th><td>{{ txn.reference_id }}</td></tr>
+    <tr><th>{{ 'From' if txn.kind == 'CASH_IN' else 'To' }}</th><td>{{ ('0' ~ txn.counterparty) if txn.kind == 'TRANSFER' else txn.counterparty }}</td></tr>
+    <tr><th>Date</th><td>{{ txn.created_at|when }}</td></tr>
+    <tr><th>Balance after</th><td>{{ txn.sender_after|money }}</td></tr>
+  </tbody></table>
+  <div class="receipt-actions"><a class="btn btn-primary" href="/app">Done</a>
+    <form method="post" action="/app/notifications"><input type="hidden" name="txn_id" value="{{ txn.id }}"><button class="btn">I didn't make this</button></form></div>
+</section>
+{% endblock %}

@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import settings
 from app.utils import (
-    AMOUNT_BANDS, OPERATIONAL_GROUPS, RAW_COLUMNS, SIM_DEMOGRAPHIC_COLUMNS, SOURCES, SPLITS,
+    AMOUNT_BANDS, HISTORY_INPUT_COLUMNS, OPERATIONAL_GROUPS, RAW_COLUMNS, SIM_DEMOGRAPHIC_COLUMNS, SOURCES, SPLITS,
     account_token, harmonize_raw,
 )
 
@@ -94,6 +94,18 @@ DEMOGRAPHIC_SCENARIOS = {
         "expected_behaviour": "Groups differ in balance-related behaviour, so a model that uses balances can produce "
                               "group gaps. Gaps measure the model under this imposed construction, not social reality.",
     },
+    "simC": {
+        "name": "Scenario C - transfer-reliance-linked assignment (assumed relationships; mitigation stress test)",
+        "rule": "q = within-source percentile (average ranks) of the account's share of TRANSFER transactions over all "
+                "its observed transactions. P(rural) = 0.591 + 0.35 * (2q - 1); P(female) = 0.508 + 0.15 * (2q - 1); "
+                "income band = within-source tercile of ((1 - q) + 0.15 * z), z ~ N(0, 1) per account.",
+        "rationale": "Scenario B produced no measurable gap because the model's errors do not follow balances. The "
+                     "errors concentrate in legitimate transfers, so C links groups to transfer reliance (an assumed "
+                     "pattern, e.g. remittance-dependent rural customers) to test whether mitigation can reduce a gap "
+                     "that is actually present.",
+        "expected_behaviour": "Groups that rely more on transfers receive more false alerts; mitigation should shrink "
+                              "that gap at some cost in accuracy. Not evidence about real customers.",
+    },
 }
 
 
@@ -126,7 +138,9 @@ def load_source(source: str) -> tuple[pd.DataFrame, dict]:
         row_hashes.append(pd.util.hash_pandas_object(chunk, index=False).to_numpy(dtype=np.uint64))
         frame = harmonize_raw(chunk, source)
         frame["sender_token"] = account_token(frame["sender_id"], source, TOKEN_SALT)
-        frame = frame.drop(columns=["sender_id", "recipient_id"])
+        # Raw IDs are kept only until the history features are computed, then dropped.
+        frame["sender_id"] = frame["sender_id"].astype(str)
+        frame["recipient_id"] = frame["recipient_id"].astype(str)
         for column in ("amount", "sender_balance_before", "sender_balance_after",
                        "recipient_balance_before", "recipient_balance_after"):
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
@@ -149,7 +163,48 @@ def load_source(source: str) -> tuple[pd.DataFrame, dict]:
     frame["step"] = frame["step"].astype(np.int32)
     frame = frame.sort_values("step", kind="stable").reset_index(drop=True)
     accounting["retained_rows"] = int(len(frame))
+    print(f"[{source}] computing account-history features (earlier steps only)")
+    frame["sender_code"] = pd.factorize(frame.pop("sender_id"))[0]
+    frame["recipient_code"] = pd.factorize(frame.pop("recipient_id"))[0]
+    for column, values in history_features(frame).items():
+        frame[column] = values
+    frame = frame.drop(columns=["sender_code", "recipient_code"])
     return frame, accounting
+
+
+def _earlier_steps(frame: pd.DataFrame, keys: list[str], total: str | None = None) -> pd.DataFrame:
+    """Per row: rows (and sum of `total`) with the same key in strictly EARLIER steps, and the last such step.
+
+    Rows in the same step are never counted, so the value is what an hourly history store would hold
+    before the transaction is scored; it never depends on the row's own label or on later rows.
+    """
+    grouped = frame.groupby(keys + ["step"], sort=True)
+    per_step = grouped.size().rename("n").to_frame()
+    if total:
+        per_step["total"] = grouped[total].sum()
+    per_step = per_step.reset_index()
+    by_key = per_step.groupby(keys, sort=False)
+    per_step["prior_n"] = by_key["n"].cumsum() - per_step["n"]
+    if total:
+        per_step["prior_total"] = by_key["total"].cumsum() - per_step["total"]
+    per_step["prev_step"] = by_key["step"].shift()
+    return frame[keys + ["step"]].merge(per_step, on=keys + ["step"], how="left", validate="many_to_one")
+
+
+def history_features(frame: pd.DataFrame) -> dict[str, np.ndarray]:
+    sender = _earlier_steps(frame, ["sender_code"], total="amount")
+    pair = _earlier_steps(frame, ["sender_code", "recipient_code"])
+    recipient = _earlier_steps(frame, ["recipient_code"])
+    count = sender["prior_n"].to_numpy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mean_amount = np.where(count > 0, sender["prior_total"].to_numpy() / np.maximum(count, 1), 0.0)
+    return {
+        "sender_prior_txn_count": count.astype(np.int32),
+        "sender_hours_since_last": (frame["step"].to_numpy() - sender["prev_step"]).fillna(-1).to_numpy(dtype=np.int32),
+        "sender_prior_mean_amount": np.round(mean_amount, 2),
+        "pair_prior_txn_count": pair["prior_n"].to_numpy(dtype=np.int32),
+        "recipient_prior_txn_count": recipient["prior_n"].to_numpy(dtype=np.int32),
+    }
 
 
 def assign_splits(frame: pd.DataFrame) -> tuple[pd.Series, dict]:
@@ -182,14 +237,16 @@ def amount_bands(frame: pd.DataFrame) -> tuple[pd.Series, list[float]]:
 
 def simulate_demographics(frame: pd.DataFrame, source: str) -> pd.DataFrame:
     """Account-level SIMULATED attributes; deterministic per account token."""
-    first = frame.groupby("sender_token", sort=False).agg(
+    is_transfer = (frame["txn_type"] == "TRANSFER") if "txn_type" in frame else pd.Series(False, index=frame.index)
+    first = frame.assign(is_transfer=is_transfer.astype(float)).groupby("sender_token", sort=False).agg(
         first_step=("step", "first"), first_sender_balance=("sender_balance_before", "first"),
-        transactions=("step", "size"),
+        transactions=("step", "size"), transfer_share=("is_transfer", "mean"),
     ).reset_index()
     tokens = first["sender_token"]
     p = first["first_sender_balance"].rank(pct=True, method="average").to_numpy()
     m = DEMOGRAPHIC_SCENARIOS["marginals"]
-    u = {key: _uniform(tokens, f"{source}:{key}") for key in ("a_sex", "a_res", "a_inc", "b_sex", "b_res", "b_inc")}
+    keys = ("a_sex", "a_res", "a_inc", "b_sex", "b_res", "b_inc", "c_sex", "c_res", "c_inc")
+    u = {key: _uniform(tokens, f"{source}:{key}") for key in keys}
 
     out = pd.DataFrame({"sender_token": tokens, "source": source, "first_step": first["first_step"],
                         "transactions": first["transactions"], "first_balance_percentile": p.round(5)})
@@ -204,6 +261,14 @@ def simulate_demographics(frame: pd.DataFrame, source: str) -> pd.DataFrame:
     score = p + 0.15 * norm.ppf(np.clip(u["b_inc"], 1e-12, 1 - 1e-12))
     score_rank = pd.Series(score).rank(pct=True, method="first").to_numpy()
     out["simB_income_band"] = np.select([score_rank <= 1 / 3, score_rank <= 2 / 3], ["low", "middle"], default="high")
+
+    q = first["transfer_share"].rank(pct=True, method="average").to_numpy()
+    out["transfer_share_percentile"] = q.round(5)
+    out["simC_sex"] = np.where(u["c_sex"] < np.clip(m["female_share"] + 0.15 * (2 * q - 1), 0, 1), "female", "male")
+    out["simC_residence"] = np.where(u["c_res"] < np.clip(m["rural_share"] + 0.35 * (2 * q - 1), 0, 1), "rural", "urban")
+    score_c = (1 - q) + 0.15 * norm.ppf(np.clip(u["c_inc"], 1e-12, 1 - 1e-12))
+    rank_c = pd.Series(score_c).rank(pct=True, method="first").to_numpy()
+    out["simC_income_band"] = np.select([rank_c <= 1 / 3, rank_c <= 2 / 3], ["low", "middle"], default="high")
     return out
 
 
@@ -224,10 +289,11 @@ def group_count_rows(frame: pd.DataFrame, demo: pd.DataFrame, source: str) -> li
     joined = frame[["split", "is_fraud", *OPERATIONAL_GROUPS, "sender_token"]].merge(
         demo[["sender_token", *SIM_DEMOGRAPHIC_COLUMNS]], on="sender_token", how="left", validate="many_to_one")
     joined["simB_residence_x_sex"] = joined["simB_residence"] + "|" + joined["simB_sex"]
+    joined["simC_residence_x_sex"] = joined["simC_residence"] + "|" + joined["simC_sex"]
     joined["simA_residence_x_sex"] = joined["simA_residence"] + "|" + joined["simA_sex"]
     rows = []
     attributes = [a for a in OPERATIONAL_GROUPS if a != "source"] + list(SIM_DEMOGRAPHIC_COLUMNS) + \
-                 ["simA_residence_x_sex", "simB_residence_x_sex"]
+                 ["simA_residence_x_sex", "simB_residence_x_sex", "simC_residence_x_sex"]
     for attribute in attributes:
         table = joined.groupby(["split", attribute])["is_fraud"].agg(["size", "sum"]).reset_index()
         for record in table.itertuples(index=False):
@@ -269,7 +335,7 @@ def software_versions() -> dict:
 TRANSACTION_COLUMNS = [
     "split", "source", "step", "hour_of_day", "txn_type", "source_txn_type", "counterparty_type", "amount",
     "amount_band", "sender_balance_before", "sender_balance_after", "recipient_balance_before",
-    "recipient_balance_after", "sender_token", "is_fraud",
+    "recipient_balance_after", *HISTORY_INPUT_COLUMNS, "sender_token", "is_fraud",
 ]
 
 
@@ -364,6 +430,15 @@ def build(target: Path) -> dict:
             "seed_salt": DEMOGRAPHIC_SEED_SALT, "scenarios": DEMOGRAPHIC_SCENARIOS,
         },
         "operational_groups": list(OPERATIONAL_GROUPS),
+        "history_features": {
+            "columns": list(HISTORY_INPUT_COLUMNS),
+            "method": "Computed per source from raw sender/recipient IDs before they are discarded. Each value counts "
+                      "only rows in strictly EARLIER steps (same-step rows excluded), so it is available to a live "
+                      "system before scoring and never uses labels or future rows. History may reach back across "
+                      "split boundaries because it describes the past.",
+            "no_history_encoding": "sender_hours_since_last = -1 and sender_prior_mean_amount = 0 when the sender has "
+                                   "no earlier transaction.",
+        },
         "software": software_versions(),
         "git": git_state(),
     }
@@ -402,7 +477,8 @@ ThresholdOptimizer; **test** is used once, for final reporting.
 ## What the demographic columns are and are not
 They are **simulated**. Neither PaySim nor MoMTSim contains people's demographics. Scenario A assigns groups at
 random using census-level shares (a null check). Scenario B links groups to account balance by stated assumption
-(a stress test). Results on these columns describe how the model behaves under those constructions; they are
+(a stress test). Scenario C links groups to how much of the account's activity is transfers (a mitigation stress test:
+the model's false alerts concentrate in transfers). Results on these columns describe how the model behaves under those constructions; they are
 **not** evidence about Sierra Leonean customers and must not be reported as demographic fairness findings.
 """, encoding="utf-8")
     (target / "DATA_DICTIONARY.md").write_text("""# Data dictionary
@@ -421,6 +497,11 @@ random using census-level shares (a null check). Scenario B links groups to acco
 | amount_band | text | Within-source quintile of amount, edges fitted on train rows (Q1_lowest..Q5_highest) |
 | sender_balance_before / _after | float | Sender balance before / after the transaction |
 | recipient_balance_before / _after | float | Recipient balance before / after the transaction |
+| sender_prior_txn_count | int | Transactions by the same sender in earlier steps |
+| sender_hours_since_last | int | Steps since the sender's previous earlier-step transaction (-1 = none) |
+| sender_prior_mean_amount | float | Mean amount of the sender's earlier-step transactions (0 = none) |
+| pair_prior_txn_count | int | Earlier-step transactions from this sender to this recipient |
+| recipient_prior_txn_count | int | Earlier-step transactions received by the recipient |
 | sender_token | text | Salted pseudonymous sender account token; not a model feature |
 | is_fraud | int | 1 = fraud, 0 = legitimate (source label) |
 
@@ -429,7 +510,8 @@ error (before - amount - after), amount_to_sender_balance.
 
 Feature sets: **pre_authorisation** = source, txn_type, counterparty_type, amount, hour_of_day,
 sender_balance_before, amount_to_sender_balance. **post_transaction** = pre_authorisation + all after-balances,
-recipient balances, changes and errors.
+recipient balances, changes and errors. The **_history** variants of both add the account-history columns above
+plus amount_to_sender_prior_mean (amount / sender_prior_mean_amount, -1 when there is no history).
 
 ## simulated_demographics.csv.gz (SIMULATED, audit only)
 | Column | Meaning |
@@ -440,6 +522,8 @@ recipient balances, changes and errors.
 | first_balance_percentile | Within-source percentile of sender balance at first transaction (drives scenario B) |
 | simA_sex / simA_residence / simA_income_band | Scenario A: independent draws (female 50.8%, rural 59.1%, income terciles) |
 | simB_sex / simB_residence / simB_income_band | Scenario B: probabilities linked to first_balance_percentile (see manifest) |
+| transfer_share_percentile | Within-source percentile of the account's share of TRANSFER transactions (drives scenario C) |
+| simC_sex / simC_residence / simC_income_band | Scenario C: probabilities linked to transfer_share_percentile (see manifest) |
 """, encoding="utf-8")
 
 

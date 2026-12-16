@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, chip, risk_card, mini_drivers, review_alert, meta %}
+{% block title %}Fraud Investigation{% endblock %}
+{% block page_heading %}Fraud Investigation{% endblock %}
+{% block content %}
+{% if notice %}<p class="notice notice-warning">{{ notice }}</p>{% endif %}
+<div class="mf-grid g1-1">
+  <section class="mf-card">
+    <div class="mf-head" style="margin-bottom:8px"><h2 style="margin:0">Live Transactions</h2><span class="chip chip-live">&#9679; Live</span></div>
+    {% if live %}
+    <table class="mf-table">
+      <thead><tr><th>Time</th><th>User</th><th>Amount</th><th>Status</th></tr></thead>
+      <tbody>{% for t in live %}
+        {% set st = 'FRAUD' if t.label == 'FRAUD' else ('Under review' if t.status == 'Under review' else 'Legitimate') %}
+        <tr class="{{ 'sel' if txn and t.id == txn.id }}"><td><a href="/?txn={{ t.id }}">{{ t.created_at|hm }}</a></td>
+          <td><a href="/?txn={{ t.id }}">U{{ '%04d'|format(t.customer_id) }}</a></td><td><a href="/?txn={{ t.id }}">{{ t.amount|money }}</a></td><td>{{ chip(st) }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<p class="legend">No wallet transactions yet. They appear here as customers transact.</p>{% endif %}
+  </section>
+
+  <div>
+    {% if txn %}
+    {{ review_alert(txn.label) }}
+    {% if txn.risk is not none %}{{ risk_card(txn.label, txn.risk * 100, txn.decision_threshold * 100, txn.amount, txn.model_variant) }}
+    {% else %}<p class="notice notice-warning">This transaction could not be scored automatically. Check it manually.</p>{% endif %}
+    <div class="mf-grid g3-2">
+      <section class="mf-card"><h2>SHAP Drivers (Top 6)</h2>{{ mini_drivers(explanation) }}</section>
+      <section class="mf-card"><h2>Case Timeline</h2>
+        {% if case %}<ul class="mf-timeline">{% for a in case.actions %}<li>{{ a.created_at|when }} &middot; <strong>{{ a.action }}</strong>{% if a.note %}<br><span class="legend">{{ a.note }}</span>{% endif %}</li>{% endfor %}
+          {% if case.status in ('New', 'Contacting customer') %}<li class="legend">Awaiting decision&hellip;</li>{% endif %}</ul>
+        {% else %}<p class="legend">No case: this transaction was below the review threshold.</p>{% endif %}
+      </section>
+    </div>
+    {% if txn.risk is not none %}<section class="mf-card">{{ meta(txn.model_version, txn.model_variant, txn.decision_threshold * 100, true) }}
+      <p class="mf-note">{{ txn.reference_id }} &middot; {{ txn.kind }} to {{ txn.counterparty }} &middot; {{ txn.customer_name }}{% if case %} &middot; case CS-{{ case.id }} {{ chip(case.status) }} &middot; {{ case.history }} earlier transactions{% endif %}</p></section>{% endif %}
+    {% else %}<section class="mf-card"><p class="legend">Select a transaction to investigate.</p></section>{% endif %}
+  </div>
+</div>
+
+{% if case and can_act %}
+<div class="mf-grid g1-1">
+  <section class="mf-card"><h2>Record the outcome</h2>
+    <form method="post" action="/cases/{{ case.id }}" class="form">
+      <label for="note">Note (required for a manual hold)</label><textarea id="note" name="note" rows="2"></textarea>
+      <div class="form-inline">{% for s in ['Assign to me'] + statuses|list + ['Flag account for watch'] %}<button class="btn btn-small" name="action" value="{{ s }}">{{ s }}</button>{% endfor %}
+        <button class="btn btn-small btn-danger" name="action" value="Manual hold requested">Request manual hold</button></div>
+    </form>
+  </section>
+  <section class="mf-card"><h2>What-if</h2>
+    <form method="post" action="/cases/{{ case.id }}" class="form-inline">
+      <label>Amount <input type="number" step="any" name="amount" value="{{ txn.amount }}" required></label>
+      <label>Hour <input type="number" min="0" max="23" name="hour" value="{{ txn.hour }}" required></label>
+      <button class="btn btn-small" name="action" value="What-if">Re-score</button>
+    </form>
+    {% if whatif %}<p>Result (not saved): {{ chip('FRAUD' if whatif.prediction == 'FRAUD' else 'Legitimate') }} at <strong>{{ whatif.risk_percent }}%</strong> against the original {{ "%.1f"|format(txn.risk * 100) }}%.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, kpi, chip %}
+{% set titles = {'dashboard': 'Admin Dashboard', 'users': 'Users', 'roles': 'Roles & Permissions', 'api': 'API Management',
+                 'models': 'Model Management', 'audit': 'Audit Log', 'settings': 'Settings'} %}
+{% set role_names = {'viewer': 'Staff (read-only)', 'analyst': 'Analyst', 'admin': 'Admin'} %}
+{% block title %}{{ titles.get(tab, 'Admin') }}{% endblock %}
+{% block page_heading %}{{ titles.get(tab, 'Admin Dashboard') }}{% endblock %}
+
+{% macro users_table(limit=none) %}
+{% set q = (request.query_params.get('q') or '')|lower %}
+<form method="get" class="form-inline" style="margin-bottom:10px"><input type="hidden" name="tab" value="{{ tab }}">
+  <input name="q" value="{{ request.query_params.get('q') or '' }}" placeholder="Search users" aria-label="Search users" style="flex:1"><button class="btn btn-small">Search</button></form>
+<table class="mf-table"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Added</th>{% if tab == 'users' %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for u in users if not q or q in u.username|lower %}{% if limit is none or loop.index <= limit %}
+  <tr><td>{{ u.username }}</td><td>{{ role_names[u.role] }}</td><td>{{ chip('Active') }}</td><td>{{ u.created_at|when }}</td>
+    {% if tab == 'users' %}<td>{% if u.username != user.username %}<form method="post" action="/admin?tab=users"><input type="hidden" name="action" value="delete_user">
+      <input type="hidden" name="username" value="{{ u.username }}"><button class="btn btn-small btn-danger">Remove</button></form>{% endif %}</td>{% endif %}</tr>
+  {% endif %}{% endfor %}
+</tbody></table>
+{% endmacro %}
+
+{% block content %}
+{% if notice %}<p class="notice notice-error">{{ notice }}</p>{% endif %}
+
+{% if tab == 'dashboard' %}
+<div class="mf-grid g4">
+  {{ kpi('shield', 'i-green', 'System Health', 'Healthy' if model else 'No model', 'model v' ~ model.version ~ ' loaded' if model else 'train a model', 'up' if model else 'down') }}
+  {{ kpi('users', 'i-blue', 'Total Users', '{:,}'.format(users|length + stats.customers), users|length ~ ' staff · ' ~ stats.customers ~ ' customers') }}
+  {{ kpi('database', 'i-blue', 'Total Transactions', '{:,}'.format(stats.transactions), 'wallet transactions scored') }}
+  {{ kpi('alert-shield', 'i-red', 'Alerts', open_cases, 'open cases', 'down' if open_cases else 'up') }}
+</div>
+<div class="mf-grid g2-1">
+  <section class="mf-card"><div class="mf-head"><h2 style="margin:0">User &amp; Role Management</h2><a class="btn btn-small" href="/admin?tab=users">Manage</a></div>{{ users_table(5) }}</section>
+  <section class="mf-card"><div class="mf-head"><h2 style="margin:0">Model Version</h2>{{ chip('Active') }}</div>
+    {% if live %}<p style="font-size:1.15rem;font-weight:700;margin:6px 0">Version {{ live.version }} &middot; {{ live.selected_model|pretty }}</p>
+    <p style="font-size:1.15rem;font-weight:700;margin:6px 0">Baseline Variant</p><p style="font-size:1.15rem;font-weight:700;margin:6px 0">Threshold: {{ live.metrics.threshold|pct }}</p>
+    <a href="/admin?tab=models">Advanced &#9662;</a>{% else %}<p class="legend">No trained model.</p>{% endif %}</section>
+</div>
+<div class="mf-grid g3">
+  <a class="mf-card mf-kpi" href="/admin?tab=api" style="text-decoration:none;color:inherit">{{ icon('key', 'i-blue') }}<div><strong style="font-size:1rem">API Keys</strong><small>{{ '1 active' if api_key_set else 'Not configured' }}</small></div><span style="margin-left:auto">Manage &rarr;</span></a>
+  <a class="mf-card mf-kpi" href="/admin?tab=models" style="text-decoration:none;color:inherit">{{ icon('refresh', 'i-blue') }}<div><strong style="font-size:1rem">Training Runs</strong><small>Last: {{ live.trained_at|when if live else '—' }}</small></div><span style="margin-left:auto">View &rarr;</span></a>
+  <a class="mf-card mf-kpi" href="/admin?tab=settings" style="text-decoration:none;color:inherit">{{ icon('gear', 'i-blue') }}<div><strong style="font-size:1rem">Settings</strong><small>Configure system</small></div><span style="margin-left:auto">Manage &rarr;</span></a>
+</div>
+
+{% elif tab == 'users' %}
+<section class="mf-card">{{ users_table() }}
+  <h2 style="margin-top:18px">Add or reset a user</h2>
+  <form method="post" action="/admin?tab=users" class="form-inline"><input type="hidden" name="action" value="create_user">
+    <label>Username <input name="username" required></label><label>Password <input type="password" name="password" minlength="8" required></label>
+    <label>Role <select name="role">{% for r in roles %}<option value="{{ r }}">{{ role_names[r] }}</option>{% endfor %}</select></label>
+    <button class="btn btn-primary">Save user</button></form></section>
+
+{% elif tab == 'roles' %}
+<section class="mf-card"><table class="mf-table"><thead><tr><th>Permission</th><th>Staff</th><th>Analyst</th><th>Admin</th></tr></thead><tbody>
+  {% for p, s, a, ad in [('View dashboards, cases and reports', 1, 1, 1), ('Predict Transaction and case actions', 0, 1, 1), ('Manage users and roles', 0, 0, 1),
+                         ('Restore model versions', 0, 0, 1), ('View audit log and settings', 0, 0, 1)] %}
+  <tr><td>{{ p }}</td>{% for x in (s, a, ad) %}<td>{{ '&#10003;'|safe if x else '—' }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table><p class="legend">Customers use the wallet app only. Roles are enforced on the server.</p></section>
+
+{% elif tab == 'api' %}
+<section class="mf-card"><p>API key: {{ chip('Active' if api_key_set else 'Not configured') }} &middot; bearer token set in <code>.env</code> (API_KEY). Rotate it by replacing the value and restarting.</p>
+  <table class="mf-table"><thead><tr><th>Endpoint</th><th>Purpose</th></tr></thead><tbody>
+  {% for e, d in [('GET /api/health', 'Service and model status (open)'), ('GET /api/schema', 'Input fields, model version, threshold'), ('POST /api/predict', 'Score one transaction'),
+                  ('POST /api/predict/batch', 'Score a CSV file'), ('POST /api/transactions', 'Post a wallet transaction'), ('GET /api/cases', 'List cases'), ('POST /api/cases/{id}/actions', 'Record a case action')] %}
+  <tr><td><code>{{ e }}</code></td><td>{{ d }}</td></tr>{% endfor %}</tbody></table></section>
+
+{% elif tab == 'models' %}
+<section class="mf-card"><table class="mf-table"><thead><tr><th>Version</th><th>Selected model</th><th>Threshold</th><th>Test PR-AUC</th><th>Trained</th><th></th></tr></thead><tbody>
+  {% for v in versions %}<tr><td>v{{ v.version }} {% if v.is_current %}{{ chip('Active') }}{% endif %}</td><td>{{ v.selected_model|pretty }}</td><td>{{ v.metrics.threshold|pct }}</td>
+    <td>{{ v.metrics.average_precision|pct }}</td><td>{{ v.trained_at|when }}</td>
+    <td>{% if not v.is_current %}<form method="post" action="/admin?tab=models" class="form-inline"><input type="hidden" name="action" value="restore"><input type="hidden" name="version" value="{{ v.version }}">
+      <input name="confirm" placeholder="Type {{ v.version }}" size="7" required><input name="reason" placeholder="Reason" required><button class="btn btn-small">Restore</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table><p class="legend">Restoring changes every new prediction; past predictions keep their version. Recorded in the audit log.</p></section>
+
+{% elif tab == 'audit' %}
+<section class="mf-card"><table class="mf-table"><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Detail</th></tr></thead><tbody>
+  {% for a in audit_log %}<tr><td>{{ a.created_at|when }}</td><td>{{ a.username }}</td><td>{{ a.action }}</td><td>{{ a.detail }}</td></tr>{% else %}<tr><td colspan="4">No entries yet.</td></tr>{% endfor %}
+</tbody></table></section>
+
+{% else %}
+<section class="mf-card"><table class="mf-table"><tbody>{% for k, v in limits.items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+  <p class="legend">Settings are read from <code>.env</code> at start-up.</p></section>
+{% endif %}
+{% endblock %}

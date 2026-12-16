@@ -20,11 +20,31 @@
       <p class="report-eyebrow">Pooled model report &middot; Version {{ training.version }} &middot; trained {{ training.trained_at[:16]|replace('T', ' ') }} UTC</p>
       <h1>{{ training.schema_display_name }}</h1>
     </div>
-    {% if training.schema_name == active_schema_name %}<span class="badge badge-success">Used for live predictions</span>{% endif %}
+    {% if training.schema_name == active_schema_name %}<span class="badge badge-success">Active in prototype</span>{% endif %}
   </div>
   <p class="notice notice-warning">Both sources are synthetic simulators. Results describe these simulated datasets, not Sierra Leonean operators or customers.</p>
 
-  <h2>Run details</h2>
+  <div class="report-summary-grid" aria-label="Key test results">
+    <div class="report-summary-tile"><span class="report-summary-value">{{ percent(post.overall.average_precision) }}</span><span class="report-summary-label">Pooled test PR-AUC</span></div>
+    <div class="report-summary-tile"><span class="report-summary-value">{{ percent(post.overall.recall) }}</span><span class="report-summary-label">Fraud recall</span></div>
+    <div class="report-summary-tile"><span class="report-summary-value">{{ percent(post.overall.false_positive_rate) }}</span><span class="report-summary-label">False-alert rate</span></div>
+    <div class="report-summary-tile"><span class="report-summary-value">{{ "%.4f"|format(training.metrics.threshold) }}</span><span class="report-summary-label">Decision threshold</span></div>
+  </div>
+  <p class="field-help">Headline figures summarize the pooled test split. Source-specific results and the study limitations appear below.</p>
+
+  <nav class="report-jump" aria-label="Report sections">
+    <span>Jump to</span>
+    <a href="#run-details">Run details</a>
+    <a href="#model-splits">Data splits</a>
+    <a href="#model-selection">Model selection</a>
+    <a href="#test-results">Test results</a>
+    <a href="#pre-authorisation">Pre-authorisation</a>
+    <a href="#fairness">Fairness</a>
+    <a href="#explanations">Explanations</a>
+    <a href="#limitations">Limitations</a>
+  </nav>
+
+  <h2 id="run-details">Run details</h2>
   <div class="table-scroll"><table class="detail-table report-table">
     <tbody>
       <tr><th>Source files</th><td>{{ training.dataset_sources|join(', ') }}</td></tr>
@@ -41,7 +61,7 @@
     </tbody>
   </table></div>
 
-  <h2>Chronological splits (within each source)</h2>
+  <h2 id="model-splits">Chronological splits (within each source)</h2>
   <div class="table-scroll"><table class="detail-table report-table report-results-table">
     <thead><tr><th>Split</th><th>Role</th><th>Available rows</th><th>Rows used</th><th>Fraud used</th><th>PaySim rows / fraud</th><th>MoMTSim rows / fraud</th></tr></thead>
     <tbody>{% for name, split in training.split.partitions.items() %}
@@ -49,15 +69,71 @@
     {% endfor %}</tbody>
   </table></div>
 
-  <h2>Candidate comparison (validation split)</h2>
+  <h2 id="model-selection">Candidate comparison (validation split)</h2>
   <div class="table-scroll"><table class="detail-table report-table report-results-table">
-    <thead><tr><th>Task</th><th>Model</th><th>Pooled PR-AUC</th><th>PaySim PR-AUC</th><th>MoMTSim PR-AUC</th><th>Macro PR-AUC</th><th>Fit seconds</th></tr></thead>
-    <tbody>{% for task, block in training.model_comparison.items() %}{% for name, r in block.candidates.items() %}
-      <tr><th>{{ task|pretty }}</th><td>{{ name|pretty }}{% if name == block.selected %} <span class="badge badge-success">selected</span>{% endif %}</td><td>{{ percent(r.overall.average_precision) }}</td><td>{{ percent(r.by_source.paysim.average_precision) }}</td><td>{{ percent(r.by_source.momtsim.average_precision) }}</td><td>{{ percent(r.macro_average_precision) }}</td><td>{{ r.fit_seconds if r.fit_seconds is not none else '&mdash;'|safe }}</td></tr>
-    {% endfor %}{% endfor %}</tbody>
+    <thead><tr><th>Task</th><th>Feature set</th><th>Model</th><th>Pooled PR-AUC</th><th>PaySim PR-AUC</th><th>MoMTSim PR-AUC</th><th>Macro PR-AUC</th><th>Fit seconds</th></tr></thead>
+    <tbody>{% for task, block in training.model_comparison.items() %}
+      {% set sets = block.by_feature_set if block.by_feature_set is defined else {task: {'candidates': block.candidates}} %}
+      {% for fs, fs_block in sets.items() %}{% for name, r in fs_block.candidates.items() %}
+      <tr><th>{{ task|pretty }}</th><td>{{ fs|pretty }}</td><td>{{ name|pretty }}{% if name == block.selected and fs == block.get('selected_feature_set', fs) %} <span class="badge badge-success">selected</span>{% endif %}{% if r.tuning is defined %}<span class="table-note"> tuned: {{ r.tuning.selected_params if r.tuning.selected_params is string else r.tuning.selected_params|tojson }}</span>{% endif %}{% if r.anomaly_weight is defined %}<span class="table-note"> anomaly weight {{ r.anomaly_weight }}</span>{% endif %}</td><td>{{ percent(r.overall.average_precision) }}</td><td>{{ percent(r.by_source.paysim.average_precision) }}</td><td>{{ percent(r.by_source.momtsim.average_precision) }}</td><td>{{ percent(r.macro_average_precision) }}</td><td>{{ r.fit_seconds if r.fit_seconds is not none else '&mdash;'|safe }}</td></tr>
+      {% endfor %}{% endfor %}
+    {% endfor %}</tbody>
   </table></div>
 
-  <h2>Final test results (post-transaction model)</h2>
+  {% if training.model_difference_bootstrap is defined and training.model_difference_bootstrap.status == 'available' %}
+  {% set md = training.model_difference_bootstrap %}
+  <h3>Is any candidate really better? (paired bootstrap, test split)</h3>
+  <p class="form-hint">{{ md.method }} Reference: {{ md.reference|pretty }} ({{ md.feature_set_of_reference|pretty }}), macro PR-AUC {{ percent(md.reference_macro_pr_auc) }}.</p>
+  <div class="table-scroll"><table class="detail-table report-table report-results-table">
+    <thead><tr><th>Candidate</th><th>Macro PR-AUC</th><th>Difference vs reference</th><th>95% interval</th><th>Clearly different?</th></tr></thead>
+    <tbody>{% for name, c in md.comparisons.items() %}
+      <tr><th>{{ name|pretty }}</th><td>{{ percent(c.observed_macro_pr_auc) }}</td><td>{{ "%+.4f"|format(c.observed_difference_vs_reference) if c.observed_difference_vs_reference is not none else '&mdash;'|safe }}</td><td>{{ c.difference_lower_95 }} to {{ c.difference_upper_95 }}</td><td>{{ 'yes' if c.interval_excludes_zero else 'no' }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+
+  {% if training.novelty_experiment is defined %}
+  {% set nv = training.novelty_experiment %}
+  <h3>Novel-pattern selection: each PaySim fraud type withheld from training in turn</h3>
+  {% if nv.candidates is defined %}
+  <p class="form-hint">{{ nv.rule }} {{ nv.scope }} Selected weights: {% for m, w in nv.selected_weights.items() %}{{ m|pretty }} {{ w }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% set first = nv.candidates.values()|first %}
+  <div class="table-scroll"><table class="detail-table report-table report-results-table">
+    <thead><tr><th>Model</th><th>Design objective</th>{% for key in first.test.keys() if key != 'objective' %}<th>Test: {{ key|replace('_pr_auc', '')|replace('_', ' ') }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for name, c in nv.candidates.items() %}
+      <tr><th>{{ name|pretty }}{% if name == nv.selected %} (selected){% endif %}</th><td>{{ c.design.objective }}</td>{% for key, value in c.test.items() if key != 'objective' %}<td>{{ percent(value) }}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="form-hint">Paired block bootstrap against Random Forest on the test split (reporting only; weights were fixed on the design rows).</p>
+  <div class="table-scroll"><table class="detail-table report-table report-results-table">
+    <thead><tr><th>Task</th><th>Model</th><th>Difference vs Random Forest</th><th>95% interval</th><th>Beyond sampling noise?</th></tr></thead>
+    <tbody>{% for task, b in nv.test_vs_random_forest.items() %}{% if b.comparisons is defined %}{% for name, c in b.comparisons.items() %}
+      <tr><th>{{ task|replace('_', ' ') }}</th><td>{{ name|pretty }}</td><td>{{ "%+.4f"|format(c.observed_difference_vs_reference) }}</td><td>{{ c.difference_lower_95 }} to {{ c.difference_upper_95 }}</td><td>{{ 'yes' if c.interval_excludes_zero else 'no' }}</td></tr>
+    {% endfor %}{% endif %}{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <p class="form-hint">{{ nv.scope }}. {{ nv.reading }}</p>
+  <div class="table-scroll"><table class="detail-table report-table report-results-table">
+    <thead><tr><th>Model</th><th>PR-AUC</th><th>ROC-AUC</th><th>Recall in top 1% of rows</th></tr></thead>
+    <tbody>{% for name, r in nv.results.items() %}
+      <tr><th>{{ name }}</th><td>{{ percent(r.average_precision) }}</td><td>{{ percent(r.roc_auc) }}</td><td>{{ percent(r.recall_in_top_1_percent) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% endif %}
+
+  {% if post.by_source_txn_type is defined %}
+  <h3>Signal beyond transaction type (test split)</h3>
+  <p class="form-hint">Inside each source and transaction type that contains fraud. A random ranking scores PR-AUC equal to the fraud prevalence, so lift near 1 means the available fields carry almost no further signal.</p>
+  <div class="table-scroll"><table class="detail-table report-table report-results-table">
+    <thead><tr><th>Source : type</th><th>Rows</th><th>Fraud</th><th>Prevalence</th><th>PR-AUC</th><th>Lift over random</th></tr></thead>
+    <tbody>{% for name, r in post.by_source_txn_type.items() %}
+      <tr><th>{{ name }}</th><td>{{ num(r.rows) }}</td><td>{{ num(r.fraud) }}</td><td>{{ percent(r.prevalence) }}</td><td>{{ percent(r.average_precision) }}</td><td>{{ "%.2f"|format(r.lift_over_random) if r.lift_over_random is not none else '&mdash;'|safe }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+
+  <h2 id="test-results">Final test results (post-transaction model)</h2>
   <p class="form-hint">Measured once on the untouched test split at the selected threshold. Pooled figures are always shown with per-source figures because the two simulators have very different fraud rates.</p>
   <div class="table-scroll"><table class="detail-table report-table report-results-table">
     {{ metric_head() }}
@@ -102,14 +178,14 @@
   <h3>Probability calibration (test split)</h3>
   <p class="form-hint">Brier score {{ "%.5f"|format(post.calibration.brier_score) }}; expected calibration error {{ "%.5f"|format(post.calibration.expected_calibration_error) }}. {{ post.calibration.note }}</p>
 
-  <h2>Pre-authorisation task (separate experiment)</h2>
+  <h2 id="pre-authorisation">Pre-authorisation task (separate experiment)</h2>
   <p class="form-hint">Only fields available before approval: {{ training.feature_sets.pre_authorisation.columns|join(', ') }}.</p>
   <div class="table-scroll"><table class="detail-table report-table report-results-table">
     {{ metric_head() }}
     <tbody>{{ metric_row('Pooled', pre.overall) }}{% for s, m in pre.by_source.items() %}{{ metric_row(s|title, m) }}{% endfor %}</tbody>
   </table></div>
 
-  <h2>Group error rates (primary metric: false-alert-rate gap)</h2>
+  <h2 id="fairness">Group error rates (primary metric: false-alert-rate gap)</h2>
   <p class="notice notice-warning">Operational groups are transaction categories. Attributes starting with "Simulated" are SIMULATED demographics (scenario A: independent; scenario B: linked to balance by assumption). Neither is evidence about real people. A gap below the {{ pp(training.fairness_report.descriptive_review_cutoff) }} review cutoff is not proof of fairness.</p>
   <div class="table-scroll"><table class="detail-table report-table report-results-table">
     <thead><tr><th>Attribute</th><th>Type</th><th>False-alert-rate gap</th><th>Fraud-detection (TPR) gap</th><th>Selection-rate gap</th><th>95% interval, FPR gap</th></tr></thead>
@@ -132,15 +208,17 @@
   <h2>Offline mitigation comparison (same test rows)</h2>
   <p class="form-hint">ThresholdOptimizer needs each person's group at prediction time and is offline only. The reweighted model for {{ training.model_metadata.variants.reweighted.mitigation if training.model_metadata.variants.reweighted is defined else 'n/a' }} is also available live as an optional variant.</p>
   <div class="table-scroll"><table class="detail-table report-table report-results-table">
-    <thead><tr><th>Attribute</th><th>Method</th><th>Precision</th><th>Recall</th><th>F1</th><th>False-alert rate</th><th>FPR gap</th><th>TPR gap</th></tr></thead>
+    <thead><tr><th>Attribute</th><th>Method</th><th>Precision</th><th>Recall</th><th>F1 (95% interval)</th><th>False-alert rate</th><th>FPR gap (95% interval)</th><th>FPR ratio</th><th>TPR gap</th></tr></thead>
     <tbody>{% for attribute, methods in training.fairness_report.offline_mitigation.items() %}{% for method_name in ['baseline', 'reweighing', 'threshold_optimizer'] %}
       {% set m = methods[method_name] %}
-      <tr><th>{{ attribute|pretty }}</th><td>{{ method_name|replace('_', ' ')|title }}</td>{% if m.status is defined and m.status != 'available' %}<td colspan="6">Unavailable: {{ m.reason }}</td>{% else %}<td>{{ percent(m.performance.precision) }}</td><td>{{ percent(m.performance.recall) }}</td><td>{{ percent(m.performance.f1_score) }}</td><td>{{ percent(m.performance.false_positive_rate) }}</td><td>{{ pp(m.false_positive_rate_difference) }}</td><td>{{ pp(m.true_positive_rate_difference) }}</td>{% endif %}</tr>
+      {% set t = methods.trade_off[method_name] if methods.trade_off is defined and method_name in methods.trade_off else none %}
+      <tr><th>{{ attribute|pretty }}</th><td>{{ method_name|replace('_', ' ')|title }}{% if m.groups_keeping_baseline_threshold %}<span class="table-note"> own thresholds: {{ m.groups_with_own_threshold|join(', ') }}</span>{% endif %}</td>{% if m.status is defined and m.status != 'available' %}<td colspan="7">Unavailable: {{ m.reason }}</td>{% else %}<td>{{ percent(m.performance.precision) }}</td><td>{{ percent(m.performance.recall) }}</td><td>{{ percent(m.performance.f1_score) }}{% if t and t.f1_score_95 %}<span class="table-note"> {{ percent(t.f1_score_95.lower_95) }}–{{ percent(t.f1_score_95.upper_95) }}</span>{% endif %}</td><td>{{ percent(m.performance.false_positive_rate) }}</td><td>{{ pp(m.false_positive_rate_difference) }}{% if t and t.false_positive_rate_difference_95 %}<span class="table-note"> {{ pp(t.false_positive_rate_difference_95.lower_95) }}–{{ pp(t.false_positive_rate_difference_95.upper_95) }}</span>{% endif %}</td><td>{{ "%.2f"|format(m.false_positive_rate_ratio) if m.false_positive_rate_ratio is not none else '&mdash;'|safe }}</td><td>{{ pp(m.true_positive_rate_difference) }}</td>{% endif %}</tr>
     {% endfor %}{% endfor %}</tbody>
   </table></div>
+  <p class="form-hint">FPR ratio = highest group false-alert rate ÷ lowest; shown because absolute gaps on the pooled data are diluted by PaySim rows, which have almost no false alerts. Simulated (sim*) groups are constructions, not people.</p>
   {% endif %}
 
-  <h2>What influenced the model overall</h2>
+  <h2 id="explanations">What influenced the model overall</h2>
   <p class="form-hint">Mean absolute SHAP contribution to the uncalibrated model score (probability points), on a 50/50 fraud/legitimate test sample. Contributions are not causes or proof of fraud.</p>
   <div class="table-scroll"><table class="detail-table report-table report-results-table">
     <thead><tr><th>Rank</th><th>Feature</th><th>Mean |SHAP|</th><th>Level</th></tr></thead>
@@ -162,7 +240,7 @@
     </tbody>
   </table></div>
 
-  <h2>Limitations</h2>
+  <h2 id="limitations">Limitations</h2>
   <ul>{% for item in training.research_limitations %}<li>{{ item }}</li>{% endfor %}</ul>
 
   {% if all_history|length > 1 %}

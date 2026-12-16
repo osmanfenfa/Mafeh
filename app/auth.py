@@ -1,15 +1,6 @@
 """
 Authentication for the fraud detection platform:
 
-- Browser session login for human users, with two roles: "admin" can view
-  everything and submit predictions; "viewer" is read-only (can see
-  /results and /dashboard but not submit via /predict). Sessions are a
-  signed cookie (Starlette's SessionMiddleware, wired up in app/main.py).
-
-- A static bearer token for machine-to-machine calls to /api/* (see
-  require_api_key) -- a browser session cookie doesn't make sense for a
-  server-to-server integration, so this is a separate, simpler mechanism.
-
 Deliberately no user-management web UI: creating a privilege-bearing
 account over HTTP is its own attack surface. Accounts are created with the
 `manage_users.py` CLI, or bootstrapped once from ADMIN_USERNAME/
@@ -19,15 +10,18 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import os
 import secrets
+import threading
+import time
 
 from fastapi import HTTPException, Request
 
 from app import database
 from app.config import settings
 
-ROLES = ("viewer", "admin")
+ROLES = ("viewer", "analyst", "admin")  # viewer = read-only supervisor
 
 _SCRYPT_N = 2**14
 _SCRYPT_R = 8
@@ -88,10 +82,7 @@ def get_current_user(request: Request) -> "dict | None":
 
 def require_api_key(request: Request) -> None:
     """FastAPI dependency guarding /api/* (except /api/health). Checked
-    against a single static token in .env rather than per-user credentials
-    -- appropriate for one trusted backend system integrating with this
-    service; extend to per-partner keys in the `users`-style DB table if
-    multiple external systems need independent, revocable access."""
+    against a single static token in .env rather than per-user credentials."""
     if not settings.API_KEY:
         raise HTTPException(status_code=503, detail="API access is not configured (set API_KEY in .env).")
     auth_header = request.headers.get("authorization", "")
@@ -100,3 +91,54 @@ def require_api_key(request: Request) -> None:
     token = auth_header[len("bearer "):].strip()
     if not secrets.compare_digest(token, settings.API_KEY):
         raise HTTPException(status_code=401, detail="Invalid API key.")
+
+
+class RateLimiter:
+    """Token bucket per API client. In-memory, so each worker process keeps its own buckets: with N workers
+    the effective limit is up to N times the setting. A shared store (e.g. Redis) would be needed for one
+    global limit; that is out of scope for this prototype."""
+
+    def __init__(self):
+        self._buckets: dict[str, tuple[float, float]] = {}
+        self._lock = threading.Lock()
+
+    def take(self, client: str, cost: float = 1.0) -> float | None:
+        """Spend `cost` tokens; return None if allowed, else seconds until enough tokens exist."""
+        rate = settings.API_RATE_LIMIT_PER_MINUTE / 60.0
+        if rate <= 0:
+            return None
+        capacity = float(max(settings.API_RATE_BURST, cost))
+        now = time.monotonic()
+        with self._lock:
+            tokens, last = self._buckets.get(client, (capacity, now))
+            tokens = min(capacity, tokens + (now - last) * rate)
+            if tokens >= cost:
+                self._buckets[client] = (tokens - cost, now)
+                return None
+            self._buckets[client] = (tokens, now)
+            return (cost - tokens) / rate
+
+
+rate_limiter = RateLimiter()
+
+
+def _client_key(request: Request) -> str:
+    token = request.headers.get("authorization", "")
+    ip = request.client.host if request.client else "unknown"
+    return hashlib.sha256(f"{token}|{ip}".encode()).hexdigest()[:16]
+
+
+def _enforce(request: Request, cost: float) -> None:
+    wait = rate_limiter.take(_client_key(request), cost)
+    if wait is not None:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded; retry later.",
+                            headers={"Retry-After": str(max(1, math.ceil(wait)))})
+
+
+def rate_limit(request: Request) -> None:
+    """FastAPI dependency for single-request /api/* endpoints (runs after require_api_key)."""
+    _enforce(request, 1.0)
+
+
+def rate_limit_batch(request: Request) -> None:
+    _enforce(request, float(settings.BATCH_RATE_COST))

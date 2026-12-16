@@ -39,10 +39,22 @@ POST_TXN_NUMERIC = (
     "sender_balance_change", "recipient_balance_change",
     "sender_balance_error", "recipient_balance_error",
 )
+# Account history from strictly earlier steps (stored in the pooled dataset; supplied by the
+# caller's history store at prediction time). Known before authorisation.
+HISTORY_INPUT_COLUMNS = (
+    "sender_prior_txn_count", "sender_hours_since_last", "sender_prior_mean_amount",
+    "pair_prior_txn_count", "recipient_prior_txn_count",
+)
+HISTORY_DEFAULTS = {"sender_prior_txn_count": 0.0, "sender_hours_since_last": -1.0, "sender_prior_mean_amount": 0.0,
+                    "pair_prior_txn_count": 0.0, "recipient_prior_txn_count": 0.0}
+HISTORY_NUMERIC = (
+    "sender_prior_txn_count", "sender_hours_since_last", "amount_to_sender_prior_mean",
+    "pair_prior_txn_count", "recipient_prior_txn_count",
+)
 
 OPERATIONAL_GROUPS = ("txn_type", "counterparty_type", "amount_band", "source")
 SIM_DEMOGRAPHIC_ATTRIBUTES = ("sex", "residence", "income_band")
-SIM_SCENARIOS = ("simA", "simB")
+SIM_SCENARIOS = ("simA", "simB", "simC")
 SIM_DEMOGRAPHIC_COLUMNS = tuple(f"{s}_{a}" for s in SIM_SCENARIOS for a in SIM_DEMOGRAPHIC_ATTRIBUTES)
 
 
@@ -69,7 +81,36 @@ FEATURE_SETS = {
         "Pre-authorisation: only fields available before the transfer is approved.",
         PRE_AUTH_NUMERIC, PRE_AUTH_CATEGORICAL,
     ),
+    "post_transaction_history": FeatureSet(
+        "post_transaction_history",
+        "Post-transaction review plus account history from earlier steps.",
+        PRE_AUTH_NUMERIC + POST_TXN_NUMERIC + HISTORY_NUMERIC, PRE_AUTH_CATEGORICAL,
+    ),
+    "pre_authorisation_history": FeatureSet(
+        "pre_authorisation_history",
+        "Pre-authorisation plus account history from earlier steps (history is known before approval).",
+        PRE_AUTH_NUMERIC + HISTORY_NUMERIC, PRE_AUTH_CATEGORICAL,
+    ),
 }
+# Each task picks its model from these feature sets on the validation split.
+TASK_FEATURE_SETS = {
+    "post_transaction": ("post_transaction", "post_transaction_history"),
+    "pre_authorisation": ("pre_authorisation", "pre_authorisation_history"),
+}
+
+_HISTORY_FIELD_NOTE = "from the caller's transaction history; earlier hours only"
+HISTORY_INPUT_FIELDS = (
+    {"name": "sender_prior_txn_count", "label": f"Sender's earlier transactions ({_HISTORY_FIELD_NOTE})",
+     "type": "number", "min": 0, "max": 10000000, "default": "0"},
+    {"name": "sender_hours_since_last", "label": "Hours since the sender's previous transaction (-1 if none)",
+     "type": "number", "min": -1, "max": 1000000, "default": "-1"},
+    {"name": "sender_prior_mean_amount", "label": "Sender's average earlier amount (0 if none)",
+     "type": "number", "step": "any", "min": 0, "max": 1000000000000, "default": "0"},
+    {"name": "pair_prior_txn_count", "label": "Earlier transactions from this sender to this recipient",
+     "type": "number", "min": 0, "max": 10000000, "default": "0"},
+    {"name": "recipient_prior_txn_count", "label": "Earlier transactions received by the recipient",
+     "type": "number", "min": 0, "max": 10000000, "default": "0"},
+)
 
 INPUT_FIELDS = (
     {"name": "reference_id", "label": "Reference ID (optional)", "type": "text", "max_length": 120},
@@ -77,12 +118,13 @@ INPUT_FIELDS = (
     {"name": "txn_type", "label": "Transaction type", "type": "select", "required": True, "options": list(TXN_TYPES)},
     {"name": "counterparty_type", "label": "Counterparty type", "type": "select", "required": True,
      "options": list(COUNTERPARTY_TYPES)},
-    {"name": "amount", "label": "Amount", "type": "number", "step": "0.01", "min": 0, "max": 1000000000000, "required": True},
-    {"name": "sender_balance_before", "label": "Sender balance before", "type": "number", "min": 0, "max": 1000000000000, "default": "0"},
-    {"name": "sender_balance_after", "label": "Sender balance after", "type": "number", "min": 0, "max": 1000000000000, "default": "0"},
-    {"name": "recipient_balance_before", "label": "Recipient balance before", "type": "number", "min": 0, "max": 1000000000000, "default": "0"},
-    {"name": "recipient_balance_after", "label": "Recipient balance after", "type": "number", "min": 0, "max": 1000000000000, "default": "0"},
+    {"name": "amount", "label": "Amount", "type": "number", "step": "any", "min": 0, "max": 1000000000000, "required": True},
+    {"name": "sender_balance_before", "label": "Sender balance before", "type": "number", "step": "any", "min": -1000000000000, "max": 1000000000000, "default": "0"},
+    {"name": "sender_balance_after", "label": "Sender balance after", "type": "number", "step": "any", "min": -1000000000000, "max": 1000000000000, "default": "0"},
+    {"name": "recipient_balance_before", "label": "Recipient balance before", "type": "number", "step": "any", "min": -1000000000000, "max": 1000000000000, "default": "0"},
+    {"name": "recipient_balance_after", "label": "Recipient balance after", "type": "number", "step": "any", "min": -1000000000000, "max": 1000000000000, "default": "0"},
     {"name": "hour_of_day", "label": "Hour of day (0-23)", "type": "number", "min": 0, "max": 23, "default": "12"},
+    *HISTORY_INPUT_FIELDS,
 )
 
 
@@ -119,11 +161,16 @@ FEATURE_DISPLAY_NAMES = {
     "sender_balance_change": "Sender balance change", "recipient_balance_change": "Recipient balance change",
     "sender_balance_error": "Sender balance discrepancy", "recipient_balance_error": "Recipient balance discrepancy",
     "amount_to_sender_balance": "Amount relative to sender balance", "amount_band": "Amount band (within source)",
+    "sender_prior_txn_count": "Sender's earlier transactions", "sender_hours_since_last": "Hours since sender's last transaction",
+    "amount_to_sender_prior_mean": "Amount relative to sender's usual amount",
+    "pair_prior_txn_count": "Earlier transfers to this recipient", "recipient_prior_txn_count": "Recipient's earlier incoming transactions",
     "simA_sex": "Simulated sex (scenario A)", "simA_residence": "Simulated residence (scenario A)",
     "simA_income_band": "Simulated income band (scenario A)", "simB_sex": "Simulated sex (scenario B)",
     "simB_residence": "Simulated residence (scenario B)", "simB_income_band": "Simulated income band (scenario B)",
     "simA_residence_x_sex": "Simulated residence x sex (scenario A)",
     "simB_residence_x_sex": "Simulated residence x sex (scenario B)",
+    "simC_sex": "Simulated sex (scenario C)", "simC_residence": "Simulated residence (scenario C)",
+    "simC_income_band": "Simulated income band (scenario C)", "simC_residence_x_sex": "Simulated residence x sex (scenario C)",
 }
 
 _TRUE = {"1", "1.0", "true", "yes", "fraud", "fraudulent"}
@@ -228,6 +275,14 @@ def engineer_features(frame: pd.DataFrame) -> pd.DataFrame:
     df["sender_balance_error"] = df["sender_balance_before"] - df["amount"] - df["sender_balance_after"]
     df["recipient_balance_error"] = df["recipient_balance_before"] + df["amount"] - df["recipient_balance_after"]
     df["amount_to_sender_balance"] = df["amount"] / (df["sender_balance_before"].clip(lower=0) + 1.0)
+    # Missing history means "no earlier transaction on record" (see HISTORY_DEFAULTS).
+    for name, default in HISTORY_DEFAULTS.items():
+        df[name] = pd.to_numeric(df[name], errors="coerce").fillna(default) if name in df else default
+    no_history = df["sender_prior_txn_count"] <= 0
+    df.loc[no_history, "sender_hours_since_last"] = -1.0
+    df.loc[no_history, "sender_prior_mean_amount"] = 0.0
+    df["amount_to_sender_prior_mean"] = np.where(
+        no_history, -1.0, df["amount"] / df["sender_prior_mean_amount"].clip(lower=0.01))
     for name in PRE_AUTH_CATEGORICAL:
         df[name] = df.get(name, pd.Series("unknown", index=df.index)).fillna("unknown").astype(str).str.strip()
     df["txn_type"] = df["txn_type"].str.upper().replace(TXN_TYPE_MAP)
@@ -256,20 +311,24 @@ def build_pipeline(feature_set: FeatureSet, estimator) -> Pipeline:
 # --------------------------------------------------------------------------
 # Prediction input formats: PaySim, MoMTSim (source column names) or harmonised
 # --------------------------------------------------------------------------
-_MONEY = {"type": "number", "step": "0.01", "min": 0, "max": 1000000000000, "default": "0"}
+_MONEY = {"type": "number", "step": "any", "min": 0, "max": 1000000000000, "default": "0"}
+# Balances may be negative: about 2.6% of MoMTSim transactions involve an overdrawn sender account
+# (fraud rate 12.8% among them), and the model was trained on those rows, so the API must accept them.
+_BALANCE = {**_MONEY, "min": -1000000000000}
 
 PAYSIM_INPUT_FIELDS = (
     {"name": "reference_id", "label": "Reference ID (optional)", "type": "text", "max_length": 120},
     {"name": "type", "label": "type (transaction type)", "type": "select", "required": True,
      "options": ["CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"]},
     {"name": "amount", "label": "amount", **_MONEY, "required": True},
-    {"name": "oldbalanceOrg", "label": "oldbalanceOrg (sender balance before)", **_MONEY},
-    {"name": "newbalanceOrig", "label": "newbalanceOrig (sender balance after)", **_MONEY},
-    {"name": "oldbalanceDest", "label": "oldbalanceDest (recipient balance before)", **_MONEY},
-    {"name": "newbalanceDest", "label": "newbalanceDest (recipient balance after)", **_MONEY},
+    {"name": "oldbalanceOrg", "label": "oldbalanceOrg (sender balance before)", **_BALANCE},
+    {"name": "newbalanceOrig", "label": "newbalanceOrig (sender balance after)", **_BALANCE},
+    {"name": "oldbalanceDest", "label": "oldbalanceDest (recipient balance before)", **_BALANCE},
+    {"name": "newbalanceDest", "label": "newbalanceDest (recipient balance after)", **_BALANCE},
     {"name": "nameDest_type", "label": "nameDest type (recipient account)", "type": "select", "required": True,
      "options": ["Customer (C...)", "Merchant (M...)"]},
     {"name": "step", "label": "step (hour of the simulation)", "type": "number", "min": 0, "max": 100000, "default": "1"},
+    *HISTORY_INPUT_FIELDS,
 )
 
 MOMTSIM_INPUT_FIELDS = (
@@ -277,13 +336,14 @@ MOMTSIM_INPUT_FIELDS = (
     {"name": "transactionType", "label": "transactionType", "type": "select", "required": True,
      "options": ["DEPOSIT", "WITHDRAWAL", "DEBIT", "PAYMENT", "TRANSFER"]},
     {"name": "amount", "label": "amount", **_MONEY, "required": True},
-    {"name": "oldBalInitiator", "label": "oldBalInitiator (sender balance before)", **_MONEY},
-    {"name": "newBalInitiator", "label": "newBalInitiator (sender balance after)", **_MONEY},
-    {"name": "oldBalRecipient", "label": "oldBalRecipient (recipient balance before)", **_MONEY},
-    {"name": "newBalRecipient", "label": "newBalRecipient (recipient balance after)", **_MONEY},
+    {"name": "oldBalInitiator", "label": "oldBalInitiator (sender balance before)", **_BALANCE},
+    {"name": "newBalInitiator", "label": "newBalInitiator (sender balance after)", **_BALANCE},
+    {"name": "oldBalRecipient", "label": "oldBalRecipient (recipient balance before)", **_BALANCE},
+    {"name": "newBalRecipient", "label": "newBalRecipient (recipient balance after)", **_BALANCE},
     {"name": "recipient_type", "label": "recipient type", "type": "select", "required": True,
      "options": ["Customer", "Merchant or agent", "Bank"]},
     {"name": "step", "label": "step (hour of the simulation)", "type": "number", "min": 0, "max": 100000, "default": "0"},
+    *HISTORY_INPUT_FIELDS,
 )
 
 INPUT_FORMATS = {
@@ -317,8 +377,10 @@ def to_harmonised(input_format: str, data: dict) -> dict:
 
     if input_format == "harmonised":
         return dict(data)
+    history = {name: num(name, default) for name, default in HISTORY_DEFAULTS.items()}
     if input_format == "paysim":
         return {
+            **history,
             "reference_id": data.get("reference_id", ""), "source": "paysim",
             "txn_type": str(data["type"]).upper(),
             "counterparty_type": "Merchant_or_Agent" if str(data.get("nameDest_type", "")).startswith("Merchant") else "Customer",
@@ -329,6 +391,7 @@ def to_harmonised(input_format: str, data: dict) -> dict:
     if input_format == "momtsim":
         recipient = {"Customer": "Customer", "Merchant or agent": "Merchant_or_Agent", "Bank": "Bank"}
         return {
+            **history,
             "reference_id": data.get("reference_id", ""), "source": "momtsim",
             "txn_type": TXN_TYPE_MAP.get(str(data["transactionType"]).upper(), str(data["transactionType"]).upper()),
             "counterparty_type": recipient.get(str(data.get("recipient_type", "")), "Customer"),

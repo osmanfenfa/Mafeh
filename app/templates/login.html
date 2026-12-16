@@ -1,25 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Log In &mdash; {{ app_name }}{% endblock %}
-
+{% block title %}Log in{% endblock %}
 {% block content %}
-<section class="card login-card">
-  <h1>Log In</h1>
-  <p class="form-hint">{{ app_name }}</p>
-
-  {% if error %}
-  <p class="notice notice-error">{{ error }}</p>
-  {% endif %}
-
-  <form action="/login{% if request.query_params.get('next') %}?next={{ request.query_params.get('next') }}{% endif %}" method="post" class="form">
-    <div>
-      <label for="username">Username</label>
-      <input type="text" id="username" name="username" required autofocus>
-    </div>
-    <div>
-      <label for="password">Password</label>
-      <input type="password" id="password" name="password" required>
-    </div>
-    <button type="submit" class="btn btn-primary btn-large">Log In</button>
+<div class="auth">
+  <h1>Log in</h1>
+  {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+  <form action="/login{% if request.query_params.get('next') %}?next={{ request.query_params.get('next')|urlencode }}{% endif %}" method="post">
+    <label for="username">Username or phone number</label>
+    <input id="username" name="username" value="{{ username or '' }}" autocomplete="username" required autofocus>
+    <label for="password">Password or PIN</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn btn-primary">Log in</button>
   </form>
-</section>
+  <p>New customer? <a href="/app/register">Sign up</a></p>
+</div>
 {% endblock %}

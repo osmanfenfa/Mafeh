@@ -6,3 +6,8 @@ __pycache__/
 data/pooled/*.csv.gz
 data/*.log
 app/models/**/saved_model.pkl
+data/pooled_v1_backup/
+data/pooled_v2/
+data/pooled_v2_backup/
+data/pooled_v3/
+meyone/

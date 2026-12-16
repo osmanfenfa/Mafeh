@@ -1,0 +1,19 @@
+{% extends "c_base.html" %}
+{% from "_macros.html" import icon %}
+{% block body %}
+<h1>Welcome, {{ customer.name }}</h1>
+<div class="wallet-top">
+  <section class="wallet-balance">{{ icon('wallet') }}<div><span>Wallet balance</span><strong>{{ customer.balance|money }}</strong><small>simulator units &middot; wallet 0{{ customer.phone }}</small></div></section>
+  <nav class="wallet-actions" aria-label="Make a transaction">
+    {% for k, ic in [('TRANSFER', 'send'), ('CASH_IN', 'plus'), ('CASH_OUT', 'cashout'), ('PAYMENT', 'store')] %}<a href="/app/pay/{{ k }}">{{ icon(ic) }}{{ kinds[k] }}</a>{% endfor %}
+  </nav>
+</div>
+<section class="mf-card">
+  <div class="mf-head"><h2 style="margin:0">Recent transactions</h2><a href="/app/transactions">View all &rarr;</a></div>
+  {% include "_wallet_table.html" %}
+</section>
+<div class="mf-grid g1-1">
+  <a class="mf-report" href="/app/notifications">{{ icon('bell') }}<span><strong>Notifications</strong>{{ notices ~ ' message' ~ ('s' if notices != 1 else '') if notices else "You're all caught up." }}</span></a>
+  <a class="mf-report" href="/app/notifications#report">{{ icon('info') }}<span><strong>I didn't make this</strong>Report a transaction you don't recognise.</span></a>
+</div>
+{% endblock %}

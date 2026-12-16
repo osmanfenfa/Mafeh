@@ -1,0 +1,14 @@
+{% from "_macros.html" import icon, chip %}
+{% if transactions %}
+<div class="table-scroll"><table class="mf-table wallet-table">
+  <thead><tr><th>Date</th><th>Transaction</th><th>To / from</th><th>Amount</th><th>Status</th></tr></thead>
+  <tbody>{% for t in transactions %}
+    {% set incoming = t.customer_id != customer.id %}
+    <tr><td>{{ t.created_at|when }}</td>
+      <td>{% if incoming %}Received{% else %}<a href="/app/receipt/{{ t.id }}">{{ kinds[t.kind] }}</a>{% endif %}</td>
+      <td>{{ 'A MAFeh wallet' if incoming else (('0' ~ t.counterparty) if t.kind == 'TRANSFER' else t.counterparty) }}</td>
+      <td class="amount {{ 'in' if incoming or t.kind == 'CASH_IN' }}">{{ '+' if incoming or t.kind == 'CASH_IN' else '−' }}{{ t.amount|money }}</td>
+      <td>{{ chip(t.status) }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="mf-note">No transactions yet. Start with Cash in.</p>{% endif %}

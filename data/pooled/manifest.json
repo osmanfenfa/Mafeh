@@ -1,6 +1,6 @@
 {
   "dataset": "pooled_paysim_momtsim_v1",
-  "created_at_utc": "2026-10-19T13:00:15.528209+00:00",
+  "created_at_utc": "2026-10-23T18:57:04.440158+00:00",
   "sources": {
     "paysim": {
       "file": "paysim dataset.csv",
@@ -290,7 +290,10 @@
       "simA_income_band",
       "simB_sex",
       "simB_residence",
-      "simB_income_band"
+      "simB_income_band",
+      "simC_sex",
+      "simC_residence",
+      "simC_income_band"
     ],
     "status": "SIMULATED. Not observed, not inferred from real people, not Sierra Leone customer data.",
     "use": "Offline fairness stress tests only. Excluded from model features and from the prediction API.",
@@ -300,7 +303,7 @@
         "female_share": 0.508,
         "rural_share": 0.591,
         "income_band": "relative terciles (low / middle / high), one third each by construction",
-        "source": "Statistics Sierra Leone (2016), 2015 Population and Housing Census: Summary of Final Results - sex ratio 96.8 males per 100 females (50.8% female); 59.0% rural, 41.0% urban. Data were generated with rural_share 0.591, 0.1 percentage point above the census figure.",
+        "source": "Statistics Sierra Leone (2016), 2015 Population and Housing Census: Summary of Final Results - sex ratio 96.8 males per 100 females (50.8% female); 59.0% rural, 41.0% urban. Data generated with rural_share 0.591, 0.1 percentage point above the census figure.",
         "caveat": "Population shares are not mobile-money-user shares; they only set plausible group sizes."
       },
       "simA": {
@@ -312,6 +315,12 @@
         "name": "Scenario B - behaviour-linked assignment (assumed relationships)",
         "rule": "p = within-source percentile of the account's sender balance at its first observed transaction. P(rural) = 0.591 + 0.25 * (1 - 2p); P(female) = 0.508 + 0.08 * (1 - 2p); income band = within-source tercile of (p + 0.15 * z), z ~ N(0, 1) per account.",
         "expected_behaviour": "Groups differ in balance-related behaviour, so a model that uses balances can produce group gaps. Gaps measure the model under this imposed construction, not social reality."
+      },
+      "simC": {
+        "name": "Scenario C - transfer-reliance-linked assignment (assumed relationships; mitigation stress test)",
+        "rule": "q = within-source percentile (average ranks) of the account's share of TRANSFER transactions over all its observed transactions. P(rural) = 0.591 + 0.35 * (2q - 1); P(female) = 0.508 + 0.15 * (2q - 1); income band = within-source tercile of ((1 - q) + 0.15 * z), z ~ N(0, 1) per account.",
+        "rationale": "Scenario B produced no measurable gap because the model's errors do not follow balances. The errors concentrate in legitimate transfers, so C links groups to transfer reliance (an assumed pattern, e.g. remittance-dependent rural customers) to test whether mitigation can reduce a gap that is actually present.",
+        "expected_behaviour": "Groups that rely more on transfers receive more false alerts; mitigation should shrink that gap at some cost in accuracy. Not evidence about real customers."
       }
     }
   },
@@ -321,8 +330,19 @@
     "amount_band",
     "source"
   ],
+  "history_features": {
+    "columns": [
+      "sender_prior_txn_count",
+      "sender_hours_since_last",
+      "sender_prior_mean_amount",
+      "pair_prior_txn_count",
+      "recipient_prior_txn_count"
+    ],
+    "method": "Computed per source from raw sender/recipient IDs before they are discarded. Each value counts only rows in strictly EARLIER steps (same-step rows excluded), so it is available to a live system before scoring and never uses labels or future rows. History may reach back across split boundaries because it describes the past.",
+    "no_history_encoding": "sender_hours_since_last = -1 and sender_prior_mean_amount = 0 when the sender has no earlier transaction."
+  },
   "software": {
-    "python": "3.13.16",
+    "python": "3.12.9",
     "numpy": "2.5.3",
     "pandas": "3.0.6",
     "scipy": "1.18.1",
@@ -331,6 +351,5 @@
   "git": {
     "commit": null,
     "uncommitted_changes": false
-  },
-  "source_notes_updated": "Citation/licence text updated 19 Oct 2026 after checking the Mendeley record; data unchanged."
+  }
 }

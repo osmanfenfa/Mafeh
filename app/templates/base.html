@@ -1,75 +1,50 @@
-<!DOCTYPE html>
+{% from "_macros.html" import icon %}<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{% block title %}{{ app_name }}{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}?v=20261207-ui">
-{% block extra_head %}{% endblock %}
+<title>{% block title %}{{ app_name }}{% endblock %} &mdash; MAFeh</title>
+<link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}?v=mafeh-4">
+<link rel="stylesheet" href="{{ url_for('static', path='css/mafeh.css') }}?v=mafeh-4">
 </head>
 <body>
+{% macro topbar(title, ic) %}<header class="mf-role">{% if ic %}{{ icon(ic) }}{% endif %}{{ title }}<span class="mf-tag">More Explainable. A Safer Mobile Money Ecosystem. Sierra Leone</span><span class="mf-where">&bull; Research Prototype</span></header>{% endmacro %}
 {% if user %}
-<div class="app-layout">
-  <aside class="app-sidebar" id="app-sidebar" aria-label="Main navigation">
-    <a class="brand sidebar-brand" href="/">
-      <span class="brand-text">
-        <span class="brand-title">Mafe</span>
-        <span class="brand-subtitle">Mobile Money Fraud Insights</span>
-      </span>
-    </a>
-    <div class="sidebar-section-label">Workspace</div>
-    <nav class="sidebar-nav">
-      <a href="/" class="{{ 'is-active' if request.url.path == '/' else '' }}"><span class="nav-mark">⌂</span>Home</a>
-      <a href="/dashboard" class="{{ 'is-active' if request.url.path == '/dashboard' else '' }}"><span class="nav-mark">◫</span>Overview</a>
-      <a href="/predict" class="{{ 'is-active' if request.url.path == '/predict' else '' }}"><span class="nav-mark">＋</span>Predict a transaction</a>
-      <a href="/results" class="{{ 'is-active' if request.url.path == '/results' else '' }}"><span class="nav-mark">▤</span>Model results</a>
-    </nav>
-    {% if nav_models %}
-    <div class="sidebar-section-label model-nav-label">Dataset reports</div>
-    <nav class="sidebar-nav model-nav">
-      {% for model in nav_models %}
-      <a href="/results/{{ model.name }}" class="{{ 'is-active' if request.url.path == ('/results/' ~ model.name) else '' }}" title="{{ model.display_name }}">
-        <span class="nav-dot"></span><span class="nav-model-name">{{ model.display_name }}</span>
-      </a>
-      {% endfor %}
-    </nav>
-    {% endif %}
-    <div class="sidebar-bottom">
-      <div class="sidebar-user">
-        <span class="user-avatar">{{ user.username[:1]|upper }}</span>
-        <span class="sidebar-user-copy"><strong>{{ user.username }}</strong><small>{{ user.role|title }} account</small></span>
-      </div>
-      <form action="/logout" method="post" class="logout-form">
-        <button type="submit" class="sidebar-logout">Log out</button>
-      </form>
-    </div>
+{% set here = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+{% set roles = {
+  'admin': ('Admin', 'gear', [('/admin?tab=dashboard', 'chart', 'Overview'), ('/admin?tab=users', 'users', 'Users'), ('/admin?tab=roles', 'lock', 'Roles & Permissions'),
+            ('/admin?tab=api', 'key', 'API Management'), ('/admin?tab=models', 'cpu', 'Model Management'), ('/admin?tab=audit', 'list', 'Audit Log'), ('/admin?tab=settings', 'gear', 'Settings')]),
+  'analyst': ('Analyst', 'chart', [('/', 'search', 'Investigation'), ('/predict', 'plus', 'Predict Transaction'), ('/cases', 'alert-shield', 'Case Queue'),
+              ('/research', 'chart', 'Analytics'), ('/results', 'file', 'Reports'), ('/dashboard', 'list', 'History')]),
+  'viewer': ('Staff', 'users', [('/', 'pulse', 'Research'), ('/#performance', 'chart', 'Performance'), ('/#fairness', 'scale', 'Fairness'),
+             ('/#operations', 'gear', 'Operations'), ('/cases', 'alert-shield', 'Case Queue'), ('/results', 'file', 'Reports')]),
+} %}
+{% set role_title, role_icon, items = roles[user.role] %}
+{{ topbar(role_title, role_icon) }}
+<div class="mf-shell">
+  <aside class="mf-side" aria-label="{{ role_title }} navigation">
+    <div class="mf-brand">MAFeh</div>
+    {% for href, ic, label in items %}
+    <a href="{{ href }}" class="{{ 'on' if here == href or (href == '/admin?tab=dashboard' and here == '/admin') or (href != '/' and '?' not in href and '#' not in href and request.url.path.startswith(href)) }}">{{ icon(ic) }}{{ label }}{% if href == '/cases' and open_cases %}<span class="count">{{ open_cases }}</span>{% endif %}</a>
+    {% endfor %}
+    <div class="mf-side-foot">{% if model %}Model v{{ model.version }} &middot; threshold {{ model.threshold|pct }}{% else %}No trained model{% endif %}</div>
   </aside>
-  <div class="app-workspace">
-    <header class="app-topbar">
-      <button class="sidebar-toggle" type="button" aria-label="Hide navigation" aria-expanded="true" aria-controls="app-sidebar"><span aria-hidden="true">‹</span></button>
-      <div class="topbar-title"><span class="topbar-kicker">Research prototype &middot; simulator-based data</span><strong>{% block page_heading %}Mobile money insights{% endblock %}</strong></div>
-      <span class="topbar-model">{% if active_schema_name %}Active model: {{ active_schema_name|pretty }}{% else %}No active model{% endif %}</span>
-    </header>
-    <main class="app-content" id="main-content">
-{% else %}
-<header class="site-header">
-  <div class="container header-inner">
-    <div class="brand"><span class="brand-text"><span class="brand-title">Mafe</span><span class="brand-subtitle">Fairly Detecting Fraud in Mobile Money Transaction</span></span></div>
-  </div>
-</header>
-<main class="container" id="main-content">
-{% endif %}
-{% block content %}{% endblock %}
-{% if user %}
-    </main>
-    <footer class="workspace-footer">Detects fraud &middot; Evaluates fairness &middot; Explains decisions</footer>
-  </div>
+  <main class="mf-main" id="main-content">
+    <p class="mf-banner" role="note">{{ icon('info') }}Trained on PaySim and MoMTSim simulators. Research prototype. Not evidence of real-world performance, fairness or explanation usefulness.</p>
+    <div class="mf-head">
+      <h1>{% block page_heading %}{{ app_name }}{% endblock %}</h1>
+      <div class="mf-user">
+        <a href="/cases" aria-label="{{ open_cases }} open cases">{{ icon('bell') }}{% if open_cases %}<span>{{ open_cases }}</span>{% endif %}</a>
+        <details><summary><span class="mf-avatar">{{ user.username[:2]|upper }}</span>{{ role_title }} &#9662;</summary>
+          <form action="/logout" method="post"><button type="submit">Log out {{ user.username }}</button></form></details>
+      </div>
+    </div>
+    {% block content %}{% endblock %}
+  </main>
 </div>
 {% else %}
-</main>
-<footer class="site-footer"><div class="container"><p class="footer-note">Detects fraud &middot; Evaluates fairness &middot; Explains decisions</p></div></footer>
+{{ topbar('<span class="brand-name">MAFeh</span>'|safe, none) }}
+<main class="container" id="main-content" style="padding: 30px 16px">{% block public %}{{ self.content() }}{% endblock %}</main>
 {% endif %}
-{% if user %}<script src="{{ url_for('static', path='js/sidebar.js') }}"></script>{% endif %}
-{% block extra_scripts %}{% endblock %}
 </body>
 </html>

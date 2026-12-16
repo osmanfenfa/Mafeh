@@ -1,0 +1,17 @@
+{% extends "c_base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block body %}
+<h1>Notifications</h1>
+<div class="mf-grid g1-1">
+  <section class="mf-card"><h2>Messages</h2>
+    <ul class="activity">{% for n in notices %}<li><span>{{ n.message }}<br><small>{{ n.created_at|when }}</small></span></li>{% else %}<li>You're all caught up.</li>{% endfor %}</ul>
+  </section>
+  <section class="mf-card" id="report"><h2>Report a transaction</h2>
+    <p class="mf-note">If you did not make a transaction, tell us now. We will check it and contact you.</p>
+    <form method="post">
+      {% for t in transactions %}<label class="radio-row"><input type="radio" name="txn_id" value="{{ t.id }}" required> {{ t.created_at|when }} &middot; {{ kinds[t.kind] }} &middot; {{ t.amount|money }}</label>{% else %}<p class="mf-note">No transactions to report.</p>{% endfor %}
+      {% if transactions %}<button class="btn btn-primary">I didn't make this</button>{% endif %}
+    </form>
+  </section>
+</div>
+{% endblock %}

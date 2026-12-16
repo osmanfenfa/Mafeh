@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chip %}
+{% block title %}Case queue{% endblock %}
+{% block page_heading %}Case queue{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Case queue</h1>
+  <p class="form-hint">Transactions at or above the review threshold, highest risk first. A case is a prompt to check with the customer, not a decision.</p>
+  <nav class="tabs" aria-label="Case status">
+    {% for s in statuses %}<a href="/cases?status={{ s|urlencode }}" class="{{ 'is-active' if s == status }}">{{ s }} <span class="nav-badge">{{ case_counts.get(s, 0) }}</span></a>{% endfor %}
+    <a href="/cases?status=all" class="{{ 'is-active' if not status }}">All</a>
+  </nav>
+  {% if cases %}
+  <div class="table-scroll"><table class="history-table">
+    <thead><tr><th>Case</th><th>Risk</th><th>Customer</th><th>Type</th><th>Amount (sim units)</th><th>Reference</th><th>Assignee</th><th>Status</th></tr></thead>
+    <tbody>{% for c in cases %}
+      <tr><td><a href="/cases/{{ c.id }}">CS-{{ c.id }}</a></td><td><strong>{{ c.risk|pct }}</strong></td><td>{{ c.customer_name }} · 0{{ c.customer_phone }}</td>
+      <td>{{ c.kind }}</td><td>{{ c.amount|money }}</td><td>{{ c.reference_id }}</td><td>{{ c.assignee or 'Unassigned' }}</td><td>{{ chip(c.status) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="form-hint">No cases here. New flags appear as transactions are scored.</p>{% endif %}
+</section>
+{% endblock %}

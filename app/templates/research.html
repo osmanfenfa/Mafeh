@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, kpi %}
+{% block title %}Research{% endblock %}
+{% block page_heading %}Research dashboard{% endblock %}
+{% block content %}
+{% set n = versions|length %}
+<div class="mf-grid g4">
+  {{ kpi('shield', 'i-green', 'Detection Rate (test recall)', recall|pct, 'model v' ~ (summary.version or '—')) }}
+  {{ kpi('scale', 'i-blue', 'Largest simulated fairness gap', max_sim_gap|pct, 'false-positive rate', 'up' if (max_sim_gap or 0) < 0.1 else 'down') }}
+  {{ kpi('gauge', 'i-blue', 'Explanation stability', '%.2f'|format(stability) if stability else '—', 'Spearman, 1% input noise') }}
+  {{ kpi('clock', 'i-blue', 'Calibration error (ECE)', '%.4f'|format(ece) if ece else '—', 'lower is better') }}
+</div>
+
+<div class="mf-grid g3" id="performance">
+  <section class="mf-card"><h2>Model Performance</h2>
+    <svg class="chart" viewBox="0 0 330 150" role="img" aria-label="Recall and F1 score by model version">
+      {% for y, t in [(10, '100%'), (65, '50%'), (120, '0%')] %}<line x1="30" x2="310" y1="{{ y }}" y2="{{ y }}" stroke="#e2e8ef"/><text x="0" y="{{ y + 3 }}">{{ t }}</text>{% endfor %}
+      <polyline points="{{ recall_line }}" fill="none" stroke="#1f6fb2" stroke-width="2"/>
+      <polyline points="{{ f1_line }}" fill="none" stroke="#1a8a55" stroke-width="2"/>
+      {% for v in versions %}<text x="{{ 22 + loop.index0 * 280 / ([n - 1, 1]|max) }}" y="140">{{ v }}</text>{% endfor %}
+    </svg>
+    <p class="legend"><span><i style="background:#1f6fb2"></i>Detection rate</span><span><i style="background:#1a8a55"></i>F1 score</span></p>
+  </section>
+  <section class="mf-card"><h2>Calibration Plot</h2>
+    <svg class="chart" viewBox="0 0 210 190" role="img" aria-label="Predicted risk against observed fraud rate">
+      <line x1="30" y1="170" x2="190" y2="170" stroke="#9aa6b1"/><line x1="30" y1="10" x2="30" y2="170" stroke="#9aa6b1"/>
+      <line x1="30" y1="170" x2="190" y2="10" stroke="#9aa6b1" stroke-dasharray="4 4"/>
+      <polyline points="{% for p in calibration %}{{ p.x }},{{ p.y }} {% endfor %}" fill="none" stroke="#1f6fb2" stroke-width="2"/>
+      {% for p in calibration %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="3" fill="#1f6fb2"/>{% endfor %}
+      <text x="80" y="186">Predicted risk</text><text x="0" y="14">1.0</text><text x="8" y="172">0</text>
+    </svg>
+    <p class="legend"><span><i style="background:#1f6fb2"></i>Model</span><span>- - Ideal</span></p>
+  </section>
+  <section class="mf-card"><h2>Risk Distribution</h2>
+    {% if risk_count %}
+    <div style="display:flex;align-items:center;gap:16px">
+      <svg viewBox="0 0 120 120" width="130" role="img" aria-label="Wallet transactions by risk level">
+        {% for d in donut %}<circle cx="60" cy="60" r="40" fill="none" stroke="{{ d.colour }}" stroke-width="18" stroke-dasharray="{{ d.dash }} 251.3" stroke-dashoffset="{{ d.offset }}" transform="rotate(-90 60 60)"/>{% endfor %}
+      </svg>
+      <ul class="legend" style="flex-direction:column;list-style:none;padding:0">{% for d in donut %}<li><i style="background:{{ d.colour }}"></i>{{ d.name }} {{ '%.0f'|format(d.pct) }}%</li>{% endfor %}</ul>
+    </div>
+    <p class="legend">{{ risk_count }} wallet transactions. Low: below the review threshold; High: 50% and above.</p>
+    {% else %}<p class="legend">No wallet transactions scored yet.</p>{% endif %}
+  </section>
+</div>
+
+<div class="mf-grid g3" id="fairness">
+  <section class="mf-card"><h2>Fairness Audit</h2>
+    <div class="mf-grid g1-1">
+      {% for label, gap in [('Gender', gender_gap), ('Location', location_gap)] %}
+      <div class="mf-card" style="margin:0"><strong>{{ label }}</strong><br>Gap: {{ gap|pct }} {% if gap is not none and gap < 0.1 %}<span class="up">&#10003;</span>{% else %}<span class="down">!</span>{% endif %}</div>
+      {% endfor %}
+    </div>
+    <p class="legend" style="margin-top:8px">False-positive-rate gaps for SIMULATED groups (scenario C). Not evidence about real customers; a small gap is not proof of fairness.</p>
+  </section>
+  <section class="mf-warn">{{ icon('warn') }}<div><strong>Group Sample Size Warning</strong><br>
+    {% if small_groups %}Some groups have fewer than 30 fraud cases. Interpret their rates with caution: {{ small_groups|join('; ') }}.
+    {% else %}Every audited group has at least 30 fraud cases in the test split.{% endif %}</div></section>
+  <section class="mf-card" id="operations"><h2>Operations Workload</h2>
+    <svg class="chart" viewBox="0 0 300 115" role="img" aria-label="Wallet transactions by hour of day">
+      {% for w in workload %}<rect x="{{ 4 + w.hour * 12 }}" y="{{ 100 - w.h }}" width="9" height="{{ w.h }}" rx="1.5" fill="#1f6fb2"><title>{{ w.hour }}:00 - {{ w.n }}</title></rect>{% endfor %}
+      <text x="2" y="112">00h</text><text x="140" y="112">12h</text><text x="276" y="112">23h</text>
+    </svg>
+    <p class="legend">Wallet transactions by hour of day (UTC).</p>
+  </section>
+</div>
+{% endblock %}

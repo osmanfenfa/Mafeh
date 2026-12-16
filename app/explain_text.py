@@ -1,15 +1,8 @@
-"""Plain-language SHAP explanations about the transaction that was entered.
-
-SHAP contributions are computed on the model score before calibration. For display they are
-rescaled linearly so that they add up to the shown fraud risk:
-    starting risk + sum(contributions) = fraud risk of this transaction
-where starting risk = calibrated score of the SHAP base value. Signs and ranking are unchanged.
+"""Plain-language SHAP explanations about the transaction that was entered. Signs and ranking are unchanged.
 Field names follow the format the user typed the transaction in (PaySim, MoMTSim or harmonised).
 """
 from __future__ import annotations
-
 import numpy as np
-
 from app.utils import FORMAT_FIELD_NAMES
 
 SIMULATOR_NAMES = {"paysim": "PaySim", "momtsim": "MoMTSim"}
@@ -18,10 +11,8 @@ SIMULATOR_NAMES = {"paysim": "PaySim", "momtsim": "MoMTSim"}
 def _money(value) -> str:
     return f"{float(value):,.2f}"
 
-
 def _clean_choice(value) -> str:
     return str(value).split(" (")[0]
-
 
 def _describe(key: str, row: dict, original: dict, fmt: str) -> tuple[str, str, str]:
     """Return (field label, value shown, sentence about the entered transaction)."""
@@ -89,14 +80,39 @@ def _describe(key: str, row: dict, original: dict, fmt: str) -> tuple[str, str, 
     if key == "amount_to_sender_balance":
         balance = float(row["sender_balance_before"])
         label = f"amount ÷ {before}"
-        if balance <= 0:
+        if balance < 0:
+            return label, "overdrawn", f"The sender's account was already overdrawn ({_money(balance)}) before sending."
+        if balance == 0:
             return label, "no balance", "The sender had no recorded balance before sending."
         ratio = amount / balance
         if ratio >= 0.99 and ratio <= 1.01:
             return label, f"{ratio:.0%}", "The amount is equal to the sender's whole balance."
         return label, f"{ratio:.0%}", f"The amount is {ratio:.0%} of the sender's balance before the transaction."
+    if key == "sender_prior_txn_count":
+        n = int(float(row[key]))
+        if n == 0:
+            return key, "0", "The sender has no earlier transaction on record."
+        return key, str(n), f"The sender had made {n:,} earlier transaction{'s' if n != 1 else ''}."
+    if key == "sender_hours_since_last":
+        hours = int(float(row[key]))
+        if hours < 0:
+            return key, "none", "There is no earlier transaction by this sender to measure the gap from."
+        return key, str(hours), f"The sender's previous transaction was {hours} hour{'s' if hours != 1 else ''} earlier."
+    if key == "amount_to_sender_prior_mean":
+        ratio = float(row[key])
+        label = "amount ÷ sender_prior_mean_amount"
+        if ratio < 0:
+            return label, "no history", "There is no earlier amount from this sender to compare with."
+        return label, f"{ratio:.1f}×", f"The amount is {ratio:.1f} times the sender's average earlier amount."
+    if key == "pair_prior_txn_count":
+        n = int(float(row[key]))
+        if n == 0:
+            return key, "0", "The sender has not sent money to this recipient before."
+        return key, str(n), f"The sender had sent money to this recipient {n:,} time{'s' if n != 1 else ''} before."
+    if key == "recipient_prior_txn_count":
+        n = int(float(row[key]))
+        return key, str(n), f"The recipient had received {n:,} earlier transaction{'s' if n != 1 else ''}."
     return key, str(row.get(key, "")), f"{key} = {row.get(key, '')}."
-
 
 def _effect(points: float) -> str:
     if abs(points) < 0.05:
@@ -104,18 +120,26 @@ def _effect(points: float) -> str:
     word = "raised" if points > 0 else "lowered"
     return f"This {word} the fraud risk by {abs(points):.1f} percentage points."
 
-
 def explain_risk(contributions, base_raw: float, raw: float, calibrator, columns, row: dict,
                  original: dict, fmt: str, top_n: int = 6) -> dict:
     contributions = np.asarray(contributions, dtype=float)
     calibrate = (lambda x: float(calibrator.predict([x])[0])) if calibrator is not None else (lambda x: float(x))
-    risk, base_risk = calibrate(raw), calibrate(base_raw)
-    if abs(raw - base_raw) > 1e-9 and abs(risk - base_risk) > 1e-6:
-        scale = (risk - base_risk) / (raw - base_raw)
+    source_raw = 0.0
+    keep = np.ones(len(contributions), dtype=bool)
+    if "source" in list(columns):
+        source_index = list(columns).index("source")
+        source_raw = float(contributions[source_index])
+        keep[source_index] = False
+    start_raw = base_raw + source_raw
+    risk, start_risk = calibrate(raw), calibrate(start_raw)
+    if abs(raw - start_raw) > 1e-9 and abs(risk - start_risk) > 1e-6:
+        scale = (risk - start_risk) / (raw - start_raw)
     else:
         scale = 1.0
-    points = contributions * scale * 100
-    order = np.argsort(-np.abs(points))
+    points = np.where(keep, contributions * scale * 100, 0.0)
+    order = [i for i in np.argsort(-np.abs(points)) if keep[i]]
+    start_percent = start_risk * 100
+    simulator = SIMULATOR_NAMES.get(str(row.get("source", "")), "")
     factors = []
     for index in order[:top_n]:
         label, value, sentence = _describe(columns[index], row, original, fmt)
@@ -130,8 +154,9 @@ def explain_risk(contributions, base_raw: float, raw: float, calibrator, columns
         f["bar_width"] = round(100 * abs(f["points"]) / largest, 1)
     raising = [f for f in factors if f["points"] >= 0.05]
     lowering = [f for f in factors if f["points"] <= -0.05]
-    summary = [f"A typical transaction starts at a fraud risk of {base_risk * 100:.1f}%. "
-               f"The details of this transaction moved the risk {'up' if risk >= base_risk else 'down'} to {risk * 100:.1f}%."]
+    typical = f"A typical {simulator} transaction" if simulator else "A typical transaction"
+    summary = [f"{typical} starts at a fraud risk of {start_percent:.1f}%. "
+               f"The details of this transaction moved the risk {'up' if risk * 100 >= start_percent else 'down'} to {risk * 100:.1f}%."]
     if raising:
         summary.append("The main reasons the risk went up: " + "; ".join(
             f"{f['sentence'].rstrip('.')} (+{f['points']:.1f})" for f in raising[:3]) + ".")
@@ -139,7 +164,8 @@ def explain_risk(contributions, base_raw: float, raw: float, calibrator, columns
         summary.append("The main reasons the risk went down: " + "; ".join(
             f"{f['sentence'].rstrip('.')} ({f['points']:.1f})" for f in lowering[:3]) + ".")
     return {
-        "starting_risk_percent": round(base_risk * 100, 1),
+        "starting_risk_percent": round(start_percent, 1),
+        "starting_risk_note": "Average risk for transactions from the same simulator, before this transaction's details.",
         "risk_percent": round(risk * 100, 1),
         "factors": factors,
         "other_factors_points": round(other, 1),

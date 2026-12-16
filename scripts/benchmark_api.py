@@ -5,10 +5,13 @@ explanation on/off, a fixed number of POST /api/predict requests with a fixed
 payload. Records host resources, server workers, model version, persistence
 status, latency percentiles of successful requests, throughput and error rate.
 
-Start the server separately, e.g.
-  uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+Start the server separately with the rate limiter off (it would otherwise cap
+throughput by design), e.g. in PowerShell
+  $env:API_RATE_LIMIT_PER_MINUTE="0"; uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 then run
   python scripts/benchmark_api.py --workers 1 --output documentation/api_benchmark.json
+Repeat with --workers 4 (server and flag) to measure scaling across processes.
+The limit checks (oversized body -> 413) run against whatever server is up.
 """
 from __future__ import annotations
 
@@ -95,6 +98,20 @@ def run_level(url: str, token: str, payload: dict, requests: int, concurrency: i
     }
 
 
+def limit_checks(base: str, token: str) -> dict:
+    """Confirm the request bounds are enforced by the running server."""
+    oversized = {**PAYLOAD, "padding": "x" * 20_000}
+    _, big_status, _ = call(f"{base}/api/predict", token, oversized)
+    _, bad_key_status, _ = call(f"{base}/api/predict", "wrong-token", PAYLOAD)
+    _, bad_value_status, _ = call(f"{base}/api/predict", token, {**PAYLOAD, "amount": "inf"})
+    return {
+        "oversized_body_20kb": {"status": big_status, "expected": 413},
+        "wrong_api_key": {"status": bad_key_status, "expected": 401},
+        "non_finite_amount": {"status": bad_value_status, "expected": 400},
+        "all_as_expected": big_status == 413 and bad_key_status == 401 and bad_value_status == 400,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
@@ -115,6 +132,7 @@ def main() -> int:
     url = f"{base}/api/predict"
     for _ in range(args.warmup):
         call(url, token, PAYLOAD)
+    checks = limit_checks(base, token)
     levels = [int(c) for c in args.concurrency.split(",")]
     runs = []
     for explain in (True, False):
@@ -127,14 +145,16 @@ def main() -> int:
         "endpoint": url, "model_version": schema.get("model_version"), "model_name": schema.get("model_name"),
         "default_variant": schema.get("default_variant"), "host": host_info(args.workers),
         "state": f"warm: {args.warmup} discarded warm-up requests before measurement",
-        "payload": PAYLOAD, "runs": runs,
+        "payload": PAYLOAD, "limit_checks": checks, "runs": runs,
+        "rate_limit_note": "Run with the server's API_RATE_LIMIT_PER_MINUTE=0 to measure capacity; any 429 in "
+                           "status_counts means the limiter was active during measurement.",
         "interpretation": "Single-machine prototype measurement. It does not establish production capacity, "
                           "which would need the target hardware, network, database and realistic traffic.",
     }
     print(json.dumps(report, indent=2))
     if args.output:
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    return int(any(r["error_rate"] > 0 for r in runs))
+    return int(any(r["error_rate"] > 0 for r in runs) or not checks["all_as_expected"])
 
 
 if __name__ == "__main__":

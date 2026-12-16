@@ -1,0 +1,21 @@
+{% from "_macros.html" import icon %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Wallet{% endblock %} &mdash; MAFeh</title>
+<link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}?v=mafeh-4">
+<link rel="stylesheet" href="{{ url_for('static', path='css/mafeh.css') }}?v=mafeh-4">
+</head>
+<body>
+<header class="mf-role">{{ icon('person') }}Customer<span class="mf-tag">More Explainable. A Safer Mobile Money Ecosystem. Sierra Leone</span><span class="mf-where">&bull; Research Prototype</span></header>
+<main class="wallet-page">{% block body %}{% endblock %}</main>
+{% set p = request.url.path %}
+<nav class="wallet-tabs" aria-label="Wallet">
+  <a href="/app" class="{{ 'on' if p == '/app' or p.startswith('/app/pay') }}">{{ icon('home') }}Home</a>
+  <a href="/app/transactions" class="{{ 'on' if p == '/app/transactions' or p.startswith('/app/receipt') }}">{{ icon('tx') }}Transactions</a>
+  <a href="/app/notifications" class="{{ 'on' if p == '/app/notifications' }}">{{ icon('bell') }}Notifications</a>
+  <form action="/app/logout" method="post"><button>{{ icon('lock') }}Log out</button></form>
+</nav>
+</body>
+</html>

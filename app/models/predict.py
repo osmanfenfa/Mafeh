@@ -48,7 +48,10 @@ def load_bundle() -> tuple[dict, dict, int]:
                     classifier.set_params(n_jobs=1)
         metadata_path = path.with_name("model_metadata.json")
         metadata = json.loads(metadata_path.read_text()) if metadata_path.exists() else {}
-        explainers = {name: ModelExplainer(dm, bundle["background"]) for name, dm in bundle["variants"].items()}
+        try:
+            explainers = {name: ModelExplainer(dm, bundle["background"]) for name, dm in bundle["variants"].items()}
+        except ImportError:  # e.g. Windows Smart App Control blocking shap: score without explanations
+            explainers = None
         _cache.update(key=key, bundle=bundle, metadata=metadata, explainers=explainers)
     return _cache["bundle"], _cache["metadata"], version
 
@@ -93,7 +96,7 @@ def predict_transaction(input_data: dict, variant: str | None = None, explain: b
         "input_format": input_format,
         "model_version": version, "model_variant": name,
     }
-    if explain:
+    if explain and _cache["explainers"]:
         contributions, expected = _cache["explainers"][name].explain(row)
         engineered = row.iloc[0].to_dict()
         engineered.update({k: v for k, v in harmonised.items() if k in ("source", "txn_type", "counterparty_type")})

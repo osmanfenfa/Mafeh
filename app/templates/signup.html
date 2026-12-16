@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="auth">
+  <h1>Create your wallet</h1>
+  {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+  <form action="/app/register" method="post">
+    <label for="name">Full name</label>
+    <input id="name" name="name" value="{{ values.get('name', '') }}" autocomplete="name" required autofocus>
+    <label for="phone">Phone number</label>
+    <input id="phone" name="phone" value="{{ values.get('phone', '') }}" inputmode="tel" autocomplete="tel" placeholder="076 123 456" required>
+    <label for="pin">Choose a 4-digit PIN</label>
+    <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" title="4 digits" autocomplete="new-password" required>
+    <button class="btn btn-primary">Sign up</button>
+  </form>
+  <p>Already have an account? <a href="/login">Log in</a></p>
+</div>
+{% endblock %}
